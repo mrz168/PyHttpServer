@@ -1,0 +1,18 @@
+{% extends "file_manager/base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">图片预览: {{ file_name }}</h5>
+            <a href="{% url 'download' %}?path={{ file_path|urlencode }}" class="btn btn-sm btn-primary">下载</a>
+        </div>
+        <div class="card-body text-center">
+            <img src="{% url 'download' %}?path={{ file_path|urlencode }}" 
+                 class="img-fluid" 
+                 style="max-height: 80vh; max-width: 100%;"
+                 alt="{{ file_name }}">
+        </div>
+    </div>
+</div>
+{% endblock %}

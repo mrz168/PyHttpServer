@@ -1,0 +1,112 @@
+{% extends "file_manager/base.html" %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">文档预览: {{ file_name }}</h5>
+            <a href="{% url 'download' %}?path={{ file_path|urlencode }}" class="btn btn-sm btn-primary">下载</a>
+        </div>
+        <div class="card-body">
+            <div class="ratio ratio-16x9">
+                {% if file_path|slice:'-4:' == '.pdf' %}
+                <div id="pdf-preview" style="width: 100%; height: 70vh;"></div>
+                <script>
+                    document.addEventListener('DOMContentLoaded', function() {
+                        const url = "{% url 'download' %}?path={{ file_path|urlencode }}";
+                        fetch(url)
+                            .then(response => response.blob())
+                            .then(blob => {
+                                const fileReader = new FileReader();
+                                fileReader.onload = function(e) {
+                                    const arrayBuffer = e.target.result;
+                                    // 使用PDF.js渲染PDF文档
+                                    pdfjsLib.getDocument(arrayBuffer).promise.then(function(pdf) {
+                                        pdf.getPage(1).then(function(page) {
+                                            const viewport = page.getViewport({scale: 1.0});
+                                            const canvas = document.createElement('canvas');
+                                            const context = canvas.getContext('2d');
+                                            canvas.height = viewport.height;
+                                            canvas.width = viewport.width;
+                                            
+                                            document.getElementById('pdf-preview').appendChild(canvas);
+                                            
+                                            page.render({
+                                                canvasContext: context,
+                                                viewport: viewport
+                                            });
+                                        });
+                                    }).catch(function(error) {
+                                        console.error(error);
+                                        document.getElementById('pdf-preview').innerHTML = 
+                                            '<p class="text-danger">PDF预览失败</p>';
+                                    });
+                                };
+                                fileReader.readAsArrayBuffer(blob);
+                            });
+                    });
+                </script>
+                {% elif file_path|slice:'-5:' == '.docx' or file_path|slice:'-4:' == '.doc' %}
+                <div id="doc-preview" style="width: 100%; height: 70vh;"></div>
+                <script>
+                    document.addEventListener('DOMContentLoaded', function() {
+                        const url = "{% url 'download' %}?path={{ file_path|urlencode }}";
+                        fetch(url)
+                            .then(response => response.blob())
+                            .then(blob => {
+                                const fileReader = new FileReader();
+                                fileReader.onload = function(e) {
+                                    const arrayBuffer = e.target.result;
+                                    // 使用本地Office预览库处理
+                                    OfficePreview.renderDoc(arrayBuffer, 'doc-preview');
+                                };
+                                fileReader.readAsArrayBuffer(blob);
+                            });
+                    });
+                </script>
+                {% elif file_path|slice:'-5:' == '.xlsx' or file_path|slice:'-4:' == '.xls' %}
+                <div id="xls-preview" style="width: 100%; height: 70vh;"></div>
+                <script>
+                    document.addEventListener('DOMContentLoaded', function() {
+                        const url = "{% url 'download' %}?path={{ file_path|urlencode }}";
+                        fetch(url)
+                            .then(response => response.blob())
+                            .then(blob => {
+                                const fileReader = new FileReader();
+                                fileReader.onload = function(e) {
+                                    const arrayBuffer = e.target.result;
+                                    // 使用本地Office预览库处理
+                                    OfficePreview.renderXls(arrayBuffer, 'xls-preview');
+                                };
+                                fileReader.readAsArrayBuffer(blob);
+                            });
+                    });
+                </script>
+                {% elif file_path|slice:'-5:' == '.pptx' or file_path|slice:'-4:' == '.ppt' %}
+                <div id="ppt-preview" style="width: 100%; height: 70vh;"></div>
+                <script>
+                    document.addEventListener('DOMContentLoaded', function() {
+                        const url = "{% url 'download' %}?path={{ file_path|urlencode }}";
+                        fetch(url)
+                            .then(response => response.blob())
+                            .then(blob => {
+                                const fileReader = new FileReader();
+                                fileReader.onload = function(e) {
+                                    const arrayBuffer = e.target.result;
+                                    // 使用本地Office预览库处理
+                                    OfficePreview.renderPpt(arrayBuffer, 'ppt-preview');
+                                };
+                                fileReader.readAsArrayBuffer(blob);
+                            });
+                    });
+                </script>
+                {% else %}
+                <p class="text-muted">不支持该文件类型的预览</p>
+                {% endif %}
+                    您的浏览器不支持文档预览
+                </iframe>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block content %}
+<div id="content-main">
+    <h1>{% trans "删除文件" %}</h1>
+    
+    <form method="post">
+        {% csrf_token %}
+        <div class="form-row">
+            <label for="file_paths">{% trans "文件路径 (每行一个):" %}</label>
+            <textarea name="file_paths" rows="10" cols="80"></textarea>
+        </div>
+        <div class="submit-row">
+            <input type="submit" value="{% trans '删除' %}" class="default">
+        </div>
+    </form>
+</div>
+{% endblock %}
