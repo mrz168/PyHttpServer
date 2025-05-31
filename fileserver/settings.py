@@ -27,6 +27,8 @@ DEBUG = True
 
 ALLOWED_HOSTS = []
 
+# 生产环境请取消注释
+# ALLOWED_HOSTS = ['example.com', 'localhost', '127.0.0.1']
 
 # Application definition
 
@@ -125,7 +127,12 @@ FILE_ROOT = os.path.join(BASE_DIR, 'file_storage')  # 重要：限制访问范�
 
 # 静态文件配置
 STATIC_URL = 'static/'  # 静态文件url前缀
-STATICFILES_DIRS = [BASE_DIR / 'static']  # 指定静态文件目录
+STATICFILES_DIRS = [BASE_DIR / 'static']  # 指定静态文件目录,开发环境下使用
+# STATIC_ROOT = os.path.join(BASE_DIR, 'collected_static')  # 静态文件收集目录,生产环境下使用
+
+# 媒体文件配置
+# MEDIA_URL = 'media/'  # 媒体文件url前缀
+# MEDIA_ROOT = os.path.join(FILE_ROOT,'media')  # 媒体文件存储目录
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

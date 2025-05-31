@@ -1,1 +1,8 @@
 *.bmp
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+file_storage/*
