@@ -8,7 +8,23 @@ from django.views.decorators.csrf import csrf_exempt
 
 @csrf_exempt
 def shorten_url(request):
-    """生成短链接API"""
+    """
+    生成短链接API
+    
+    Args:
+        request: HttpRequest对象，可以包含:
+            POST数据: {'url': '原始URL'}
+            或GET参数: ?url=原始URL
+            或JSON body: {'url': '原始URL'}
+            
+    Returns:
+        JsonResponse: 包含短链接信息或错误消息
+        
+    Raises:
+        400: URL参数缺失或无效
+        405: 请求方法不支持
+        500: 服务器内部错误
+    """
     if request.method == 'POST':
         try:
             # 从POST数据或JSON中获取URL
@@ -23,7 +39,7 @@ def shorten_url(request):
                     pass
                 
                 if not original_url:
-                    return JsonResponse({'error': 'URL不能为空'}, status=400)
+                    return JsonResponse({'error': 'URL参数缺失'}, status=400)
 
             # 验证URL格式
             if not original_url.startswith(('http://', 'https://')):
@@ -36,13 +52,26 @@ def shorten_url(request):
                 'shortCode': short_url.short_code
             })
         except Exception as e:
-            import traceback
-            traceback.print_exc()
-            return JsonResponse({'error': str(e)}, status=500)
+            import logging
+            logging.getLogger(__name__).error(f"生成短链接失败: {str(e)}", exc_info=True)
+            return JsonResponse({'error': '服务器内部错误'}, status=500)
     return JsonResponse({'error': '只支持POST请求'}, status=405)
 
 def redirect_short_url(request, short_code):
-    """短链接重定向"""
+    """
+    短链接重定向
+    
+    Args:
+        request: HttpRequest对象
+        short_code: 短链接代码
+        
+    Returns:
+        HttpResponseRedirect: 重定向到原始URL
+        HttpResponse: 错误响应(404)
+        
+    Raises:
+        404: 如果短链接不存在
+    """
     try:
         short_url = ShortURL.objects.get(short_code=short_code)
         return redirect(short_url.original_url)
@@ -51,6 +80,22 @@ def redirect_short_url(request, short_code):
 from django.core.paginator import Paginator
 
 def index(request):
+    """
+    文件浏览视图
+    
+    Args:
+        request: HttpRequest对象，包含以下查询参数:
+            path: 要浏览的路径(相对FILE_ROOT)
+            q: 搜索关键词
+            recursive: 是否递归搜索(true/false)
+            page: 分页页码
+            
+    Returns:
+        HttpResponse: 渲染的文件列表页面
+        
+    Raises:
+        PermissionError: 如果无法访问指定路径
+    """
     # 安全路径处理
     base_path = settings.FILE_ROOT
     current_path = request.GET.get('path', base_path)
@@ -59,22 +104,28 @@ def index(request):
     if not os.path.abspath(current_path).startswith(os.path.abspath(base_path)):
         current_path = base_path
 
+    # 获取分页参数
+    limit = int(request.GET.get('limit', 10))
+    page = int(request.GET.get('page', 1))
+    offset = (page - 1) * limit
+
     # 获取文件列表 (默认启用递归搜索)
     recursive = request.GET.get('recursive', 'true').lower() == 'true'
-    files = list_files(current_path, request.GET.get('q'), recursive)
+    search_result = list_files(
+        current_path, 
+        request.GET.get('q'), 
+        recursive,
+        limit=limit,
+        offset=offset
+    )
     
     # 分页处理
-    paginator = Paginator(files, 10)  # 每页10条
-    page_number = request.GET.get('page')
-    page_obj = paginator.get_page(page_number)
+    paginator = Paginator(range(search_result['total']), limit)
+    page_obj = paginator.get_page(page)
     
     # 生成面包屑导航数据
     breadcrumbs = []
     rel_path = os.path.relpath(current_path, base_path)
-    
-    print(f"Base path: {base_path}")  # 调试日志
-    print(f"Current path: {current_path}")  # 调试日志
-    print(f"Relative path: {rel_path}")  # 调试日志
     
     if rel_path != '.':
         parts = rel_path.split(os.sep)
@@ -92,18 +143,31 @@ def index(request):
                 'name': part,
                 'url': f"?path={quote(rel_to_base)}"
             })
-            print(f"Breadcrumb {i}: {part} -> Path: {accumulated_path} -> Rel: {rel_to_base} -> URL: ?path={quote(rel_to_base)}")  # 详细调试日志
     
     return render(request, 'file_manager/index.html', {
-        'files': page_obj.object_list,  # 使用分页后的数据
-        'page_obj': page_obj,  # 传递分页对象
+        'files': search_result['results'],
+        'page_obj': page_obj,
         'current_path': current_path,
         'root_path': base_path,
         'breadcrumbs': breadcrumbs
     })
 
 def preview_file(request):
-    """文件预览视图"""
+    """
+    文件预览视图
+    
+    Args:
+        request: HttpRequest对象，包含查询参数:
+            path: 要预览的文件路径(相对FILE_ROOT)
+            
+    Returns:
+        HttpResponse: 渲染的预览页面或错误响应
+        
+    Raises:
+        400: 如果文件路径无效
+        404: 如果文件不存在
+        500: 如果发生服务器内部错误
+    """
     file_path = request.GET.get('path', '')
     try:
         # 处理URL编码的路径
@@ -111,22 +175,16 @@ def preview_file(request):
         decoded_path = unquote(file_path)
         full_path = os.path.abspath(os.path.join(settings.FILE_ROOT, decoded_path))
         
-        # 调试日志
-        print(f"Preview request - File path: {file_path}")
-        print(f"Decoded path: {decoded_path}")
-        print(f"Full path: {full_path}")
-        
         # 规范化路径并验证安全性
         full_path = os.path.normpath(full_path)
         if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
-            return HttpResponse("Invalid file path", status=400)
+            return HttpResponse("无效的文件路径", status=400)
             
         # 安全校验
         if not os.path.exists(full_path) or os.path.isdir(full_path):
-            return HttpResponse(f"File not found at: {full_path}", status=404)
+            return HttpResponse("文件不存在", status=404)
     except Exception as e:
-        print(f"Error in preview_file: {str(e)}")
-        return HttpResponse("Internal server error", status=500)
+        return HttpResponse("服务器内部错误", status=500)
     
     # 获取文件类型
     ext = os.path.splitext(full_path)[1].lower()
@@ -169,7 +227,22 @@ def preview_file(request):
     return HttpResponse("Preview not supported for this file type", status=400)
 
 def serve_pdf(request):
-    """PDF文件服务视图"""
+    """
+    PDF文件服务视图
+    
+    Args:
+        request: HttpRequest对象，包含查询参数:
+            path: 要预览的PDF文件路径(相对FILE_ROOT)
+            
+    Returns:
+        FileResponse: PDF文件内容
+        HttpResponse: 错误响应
+        
+    Raises:
+        400: 如果文件路径无效
+        404: 如果文件不存在
+        500: 如果发生服务器内部错误
+    """
     file_path = request.GET.get('path', '')
     try:
         # 处理URL编码的路径
@@ -180,10 +253,10 @@ def serve_pdf(request):
         # 安全校验
         full_path = os.path.normpath(full_path)
         if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
-            return HttpResponse("Invalid file path", status=400)
+            return HttpResponse("无效的文件路径", status=400)
             
         if not os.path.exists(full_path) or os.path.isdir(full_path):
-            return HttpResponse("File not found", status=404)
+            return HttpResponse("文件不存在", status=404)
             
         # 设置PDF内容类型
         response = FileResponse(open(full_path, 'rb'))
@@ -191,15 +264,28 @@ def serve_pdf(request):
         response['Content-Disposition'] = f'inline; filename="{os.path.basename(full_path)}"'
         return response
     except Exception as e:
-        return HttpResponse(str(e), status=500)
+        return HttpResponse("服务器内部错误", status=500)
 
 def download_file(request):
-    """文件下载视图"""
+    """
+    文件下载视图
+    
+    Args:
+        request: HttpRequest对象，包含查询参数:
+            path: 要下载的文件路径(相对FILE_ROOT)
+            
+    Returns:
+        FileResponse: 文件下载响应
+        HttpResponse: 错误响应
+        
+    Raises:
+        404: 如果文件不存在
+    """
     file_path = request.GET.get('path', '')
     full_path = os.path.join(settings.FILE_ROOT, file_path)
     
     # 安全校验
     if not os.path.exists(full_path) or os.path.isdir(full_path):
-        return HttpResponse("File not found", status=404)
+        return HttpResponse("文件不存在", status=404)
     
     return FileResponse(open(full_path, 'rb'))
