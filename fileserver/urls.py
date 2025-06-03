@@ -21,10 +21,10 @@ from file_manager import views
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', views.index, name='index'),
-    path('browse/', views.index, name='browse'),
-    path('download/', views.download_file, name='download'),
-    path('preview/', views.preview_file, name='preview'),
-    path('serve_pdf/', views.serve_pdf, name='serve_pdf'),
+    path('<path:file_path>/', views.index, name='browse_path'),
+    path('download/<path:file_path>/', views.download_file, name='download'),
+    path('preview/<path:file_path>/', views.preview_file, name='preview'),
+    path('serve_pdf/<path:file_path>/', views.serve_pdf, name='serve_pdf'),
     path('api/shorten/', views.shorten_url, name='shorten_url'),
     path('s/<str:short_code>/', views.redirect_short_url, name='redirect_short_url'),
 ]

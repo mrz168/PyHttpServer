@@ -25,7 +25,7 @@
                            class="text-decoration-none me-1">
                             <i class="fa fa-folder-open"></i>
                         </a>
-                        <a href="{% url 'browse' %}?path={{ file.path|urlencode }}" class="text-decoration-none">
+                        <a href="/{{ file.path }}" class="text-decoration-none">
                             📁 {{ file.name }}
                         </a>
                     </span>
@@ -35,7 +35,7 @@
                 </div>
                 {% else %}
                 <div class="d-flex align-items-center">
-                    <a href="{% url 'download' %}?path={{ file.path|urlencode }}" class="text-decoration-none me-2">
+                    <a href="/download/{{ file.path }}" class="text-decoration-none me-2">
                         📄 {{ file.name }}
                     </a>
                 </div>
@@ -53,20 +53,20 @@
             {% if not file.is_dir %}
             <td>
                 <div class="d-flex align-items-center">
-                    <a href="{% url 'download' %}?path={{ file.path|urlencode }}" 
+                    <a href="/download/{{ file.path }}" 
                        class="btn btn-sm btn-outline-success me-1">下载</a>
                     {% if file.path|slice:'-4:' in '.png.jpg.jpeg.gif.bmp.tif.webp.svg.heic.raw.mp4.webm.ogg.mp3.wav.pdf.doc.docx.xls.xlsx.ppt.pptx' or file.path|slice:'-5:' in '.jpeg.tiff.heif' %}
-                    <a href="{% url 'preview' %}?path={{ file.path|urlencode }}" 
+                    <a href="/preview/{{ file.path }}" 
                        target="_blank"
                        class="btn btn-sm btn-outline-secondary me-1">预览</a>
                     {% endif %}
                     <i class="fa fa-copy text-info me-1" 
                        style="cursor:pointer;font-size:1.2rem"
                        title="复制下载链接"
-                       onclick="copyDownloadLink(this, '{% url 'download' %}?path={{ file.path|urlencode }}')"></i>
+                       onclick="copyDownloadLink(this, '/download/{{ file.path }}')"></i>
                     <i class="fa fa-qrcode text-primary me-1" 
                        style="cursor:pointer;font-size:1.2rem"
-                       data-url="{% url 'download' %}?path={{ file.path|urlencode }}"
+                       data-url="/download/{{ file.path }}"
                        onclick="showDownloadQR(this)"></i>
                 </div>
             </td>
@@ -80,8 +80,8 @@
 <div class="pagination mt-4">
     <span class="step-links">
         {% if page_obj.has_previous %}
-            <a href="?page=1{% if request.GET.path %}&path={{ request.GET.path }}{% endif %}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">&laquo; 首页</a>
-            <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.path %}&path={{ request.GET.path }}{% endif %}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">上一页</a>
+            <a href="?page=1{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">&laquo; 首页</a>
+            <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">上一页</a>
         {% endif %}
 
         <span class="current">
@@ -89,8 +89,8 @@
         </span>
 
         {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}{% if request.GET.path %}&path={{ request.GET.path }}{% endif %}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">下一页</a>
-            <a href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.path %}&path={{ request.GET.path }}{% endif %}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">末页 &raquo;</a>
+            <a href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">下一页</a>
+            <a href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">末页 &raquo;</a>
         {% endif %}
     </span>
 </div>

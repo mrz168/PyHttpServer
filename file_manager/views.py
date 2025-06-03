@@ -79,12 +79,13 @@ def redirect_short_url(request, short_code):
         return HttpResponse('短链接不存在', status=404)
 from django.core.paginator import Paginator
 
-def index(request):
+def index(request, file_path=None):
     """
     文件浏览视图
     
     Args:
-        request: HttpRequest对象，包含以下查询参数:
+        request: HttpRequest对象
+        file_path: 可选路径参数
             path: 要浏览的路径(相对FILE_ROOT)
             q: 搜索关键词
             recursive: 是否递归搜索(true/false)
@@ -98,11 +99,19 @@ def index(request):
     """
     # 安全路径处理
     base_path = settings.FILE_ROOT
-    current_path = request.GET.get('path', base_path)
+    
+    # 处理路径参数
+    if file_path is not None:
+        from urllib.parse import unquote
+        current_path = os.path.join(base_path, unquote(file_path))
+    else:
+        current_path = base_path  # 根路径直接使用基础路径
     
     # 防止路径越界
     if not os.path.abspath(current_path).startswith(os.path.abspath(base_path)):
         current_path = base_path
+
+    # 移除查询参数处理，完全使用路径参数
 
     # 获取分页参数
     limit = int(request.GET.get('limit', 10))
@@ -141,7 +150,7 @@ def index(request):
                 rel_to_base = rel_to_base[1:]
             breadcrumbs.append({
                 'name': part,
-                'url': f"?path={quote(rel_to_base)}"
+                'url': f"/{rel_to_base}"
             })
     
     return render(request, 'file_manager/index.html', {
@@ -152,13 +161,13 @@ def index(request):
         'breadcrumbs': breadcrumbs
     })
 
-def preview_file(request):
+def preview_file(request, file_path):
     """
     文件预览视图
     
     Args:
-        request: HttpRequest对象，包含查询参数:
-            path: 要预览的文件路径(相对FILE_ROOT)
+        request: HttpRequest对象
+        file_path: 要预览的文件路径(相对FILE_ROOT)
             
     Returns:
         HttpResponse: 渲染的预览页面或错误响应
@@ -168,7 +177,6 @@ def preview_file(request):
         404: 如果文件不存在
         500: 如果发生服务器内部错误
     """
-    file_path = request.GET.get('path', '')
     try:
         # 处理URL编码的路径
         from urllib.parse import unquote
@@ -226,13 +234,13 @@ def preview_file(request):
     
     return HttpResponse("Preview not supported for this file type", status=400)
 
-def serve_pdf(request):
+def serve_pdf(request, file_path):
     """
     PDF文件服务视图
     
     Args:
-        request: HttpRequest对象，包含查询参数:
-            path: 要预览的PDF文件路径(相对FILE_ROOT)
+        request: HttpRequest对象
+        file_path: 要预览的PDF文件路径(相对FILE_ROOT)
             
     Returns:
         FileResponse: PDF文件内容
@@ -243,7 +251,6 @@ def serve_pdf(request):
         404: 如果文件不存在
         500: 如果发生服务器内部错误
     """
-    file_path = request.GET.get('path', '')
     try:
         # 处理URL编码的路径
         from urllib.parse import unquote
@@ -266,13 +273,13 @@ def serve_pdf(request):
     except Exception as e:
         return HttpResponse("服务器内部错误", status=500)
 
-def download_file(request):
+def download_file(request, file_path):
     """
     文件下载视图
     
     Args:
-        request: HttpRequest对象，包含查询参数:
-            path: 要下载的文件路径(相对FILE_ROOT)
+        request: HttpRequest对象
+        file_path: 要下载的文件路径(相对FILE_ROOT)
             
     Returns:
         FileResponse: 文件下载响应
@@ -281,11 +288,19 @@ def download_file(request):
     Raises:
         404: 如果文件不存在
     """
-    file_path = request.GET.get('path', '')
-    full_path = os.path.join(settings.FILE_ROOT, file_path)
-    
-    # 安全校验
-    if not os.path.exists(full_path) or os.path.isdir(full_path):
-        return HttpResponse("文件不存在", status=404)
-    
-    return FileResponse(open(full_path, 'rb'))
+    try:
+        from urllib.parse import unquote
+        decoded_path = unquote(file_path)
+        full_path = os.path.join(settings.FILE_ROOT, decoded_path)
+        
+        # 安全校验
+        full_path = os.path.normpath(full_path)
+        if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
+            return HttpResponse("无效的文件路径", status=400)
+            
+        if not os.path.exists(full_path) or os.path.isdir(full_path):
+            return HttpResponse("文件不存在", status=404)
+            
+        return FileResponse(open(full_path, 'rb'))
+    except Exception as e:
+        return HttpResponse("服务器内部错误", status=500)
