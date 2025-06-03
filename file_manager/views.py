@@ -103,13 +103,18 @@ def index(request, file_path=None):
     # 处理路径参数
     if file_path is not None:
         from urllib.parse import unquote
-        current_path = os.path.join(base_path, unquote(file_path))
+        decoded_path = unquote(file_path)
+        current_path = os.path.normpath(os.path.join(base_path, decoded_path))
+        
+        # 防止路径越界
+        if not os.path.abspath(current_path).startswith(os.path.abspath(base_path)):
+            current_path = base_path
     else:
         current_path = base_path  # 根路径直接使用基础路径
     
-    # 防止路径越界
-    if not os.path.abspath(current_path).startswith(os.path.abspath(base_path)):
-        current_path = base_path
+    # 如果是文件路径，直接返回文件内容
+    if os.path.isfile(current_path):
+        return serve_file(request, file_path if file_path else '')
 
     # 移除查询参数处理，完全使用路径参数
 
@@ -120,6 +125,8 @@ def index(request, file_path=None):
 
     # 获取文件列表 (默认启用递归搜索)
     recursive = request.GET.get('recursive', 'true').lower() == 'true'
+    # 获取文件列表 (默认启用递归搜索)
+    recursive = request.GET.get('recursive', 'true').lower() == 'true'
     search_result = list_files(
         current_path, 
         request.GET.get('q'), 
@@ -127,6 +134,11 @@ def index(request, file_path=None):
         limit=limit,
         offset=offset
     )
+    
+    # 转换文件路径为相对路径
+    for file in search_result['results']:
+        if file['is_dir']:
+            file['path'] = os.path.relpath(file['path'], settings.FILE_ROOT).replace('\\', '/')
     
     # 分页处理
     paginator = Paginator(range(search_result['total']), limit)
@@ -142,15 +154,14 @@ def index(request, file_path=None):
         for i, part in enumerate(parts):
             # 构建完整路径
             accumulated_path = os.path.join(accumulated_path, part)
-            # 获取相对于base_path的路径
+            # 获取相对于base_path的路径并处理中文编码
             rel_to_base = os.path.relpath(accumulated_path, base_path)
             from urllib.parse import quote
-            # 确保路径不以斜杠开头
-            if rel_to_base.startswith(os.sep):
-                rel_to_base = rel_to_base[1:]
+            # 确保路径不以斜杠开头并处理中文路径
+            rel_to_base = rel_to_base.replace(os.sep, '/').lstrip('/')
             breadcrumbs.append({
                 'name': part,
-                'url': f"/{rel_to_base}"
+                'url': f"/{quote(rel_to_base)}"
             })
     
     return render(request, 'file_manager/index.html', {
@@ -181,10 +192,17 @@ def preview_file(request, file_path):
         # 处理URL编码的路径
         from urllib.parse import unquote
         decoded_path = unquote(file_path)
-        full_path = os.path.abspath(os.path.join(settings.FILE_ROOT, decoded_path))
         
-        # 规范化路径并验证安全性
-        full_path = os.path.normpath(full_path)
+        # 移除可能的FILE_ROOT前缀和多余斜杠
+        decoded_path = decoded_path.replace('\\', '/').strip('/')
+        file_root = settings.FILE_ROOT.replace('\\', '/').rstrip('/')
+        if decoded_path.startswith(file_root):
+            decoded_path = decoded_path[len(file_root):].lstrip('/')
+        
+        # 拼接路径并规范化
+        full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, decoded_path))
+        
+        # 安全校验
         if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
             return HttpResponse("无效的文件路径", status=400)
             
@@ -255,10 +273,17 @@ def serve_pdf(request, file_path):
         # 处理URL编码的路径
         from urllib.parse import unquote
         decoded_path = unquote(file_path)
-        full_path = os.path.abspath(os.path.join(settings.FILE_ROOT, decoded_path))
+        
+        # 移除可能的FILE_ROOT前缀和多余斜杠
+        decoded_path = decoded_path.replace('\\', '/').strip('/')
+        file_root = settings.FILE_ROOT.replace('\\', '/').rstrip('/')
+        if decoded_path.startswith(file_root):
+            decoded_path = decoded_path[len(file_root):].lstrip('/')
+        
+        # 拼接路径并规范化
+        full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, decoded_path))
         
         # 安全校验
-        full_path = os.path.normpath(full_path)
         if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
             return HttpResponse("无效的文件路径", status=400)
             
@@ -270,6 +295,88 @@ def serve_pdf(request, file_path):
         response['Content-Type'] = 'application/pdf'
         response['Content-Disposition'] = f'inline; filename="{os.path.basename(full_path)}"'
         return response
+    except Exception as e:
+        return HttpResponse("服务器内部错误", status=500)
+
+def serve_resource(request, file_path):
+    """
+    统一资源服务视图
+    
+    Args:
+        request: HttpRequest对象
+        file_path: 要访问的资源路径(相对FILE_ROOT)
+            
+    Returns:
+        HttpResponse: 文件下载/预览或目录浏览页面
+    """
+    # 处理URL编码的路径
+    from urllib.parse import unquote
+    decoded_path = unquote(file_path)
+    
+    # 拼接路径并规范化
+    full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, decoded_path))
+    
+    # 安全校验
+    if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
+        return HttpResponse("无效的资源路径", status=400)
+        
+    if not os.path.exists(full_path):
+        return HttpResponse("资源不存在", status=404)
+    
+    # 如果是目录，返回目录浏览页面
+    if os.path.isdir(full_path):
+        return index(request, file_path)
+    
+    # 如果是文件，根据类型返回预览或下载
+    return serve_file(request, file_path)
+
+def serve_file(request, file_path):
+    """
+    统一文件服务视图
+    
+    Args:
+        request: HttpRequest对象
+        file_path: 要访问的文件路径(相对FILE_ROOT)
+            
+    Returns:
+        FileResponse: 文件下载响应
+        HttpResponse: 渲染的预览页面或错误响应
+        
+    Raises:
+        400: 如果文件路径无效
+        404: 如果文件不存在
+    """
+    try:
+        # 处理URL编码的路径
+        from urllib.parse import unquote
+        decoded_path = unquote(file_path)
+        
+        # 移除可能的FILE_ROOT前缀和多余斜杠
+        decoded_path = decoded_path.replace('\\', '/').strip('/')
+        file_root = settings.FILE_ROOT.replace('\\', '/').rstrip('/')
+        if decoded_path.startswith(file_root):
+            decoded_path = decoded_path[len(file_root):].lstrip('/')
+        
+        # 拼接路径并规范化
+        full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, decoded_path))
+        
+        # 安全校验
+        if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
+            return HttpResponse("无效的文件路径", status=400)
+            
+        if not os.path.exists(full_path) or os.path.isdir(full_path):
+            return HttpResponse("文件不存在", status=404)
+            
+        # 获取文件类型
+        ext = os.path.splitext(full_path)[1].lower()
+        
+        # 如果是图片、视频、音频、PDF或Office文档，尝试预览
+        if ext in ('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.mp4', '.webm', '.ogg', 
+                  '.mp3', '.wav', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx'):
+            return preview_file(request, file_path)
+            
+        # 其他文件直接下载
+        return FileResponse(open(full_path, 'rb'))
     except Exception as e:
         return HttpResponse("服务器内部错误", status=500)
 
@@ -291,10 +398,17 @@ def download_file(request, file_path):
     try:
         from urllib.parse import unquote
         decoded_path = unquote(file_path)
-        full_path = os.path.join(settings.FILE_ROOT, decoded_path)
+        
+        # 移除可能的FILE_ROOT前缀和多余斜杠
+        decoded_path = decoded_path.replace('\\', '/').strip('/')
+        file_root = settings.FILE_ROOT.replace('\\', '/').rstrip('/')
+        if decoded_path.startswith(file_root):
+            decoded_path = decoded_path[len(file_root):].lstrip('/')
+        
+        # 拼接路径并规范化
+        full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, decoded_path))
         
         # 安全校验
-        full_path = os.path.normpath(full_path)
         if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
             return HttpResponse("无效的文件路径", status=400)
             

@@ -25,7 +25,7 @@
                            class="text-decoration-none me-1">
                             <i class="fa fa-folder-open"></i>
                         </a>
-                        <a href="/{{ file.path }}" class="text-decoration-none">
+                        <a href="/{{ file.path|urlencode }}" class="text-decoration-none">
                             📁 {{ file.name }}
                         </a>
                     </span>
@@ -35,7 +35,7 @@
                 </div>
                 {% else %}
                 <div class="d-flex align-items-center">
-                    <a href="/download/{{ file.path }}" class="text-decoration-none me-2">
+                    <a href="/{{ file.path|urlencode }}" class="text-decoration-none me-2">
                         📄 {{ file.name }}
                     </a>
                 </div>
@@ -53,20 +53,20 @@
             {% if not file.is_dir %}
             <td>
                 <div class="d-flex align-items-center">
-                    <a href="/download/{{ file.path }}" 
+                    <a href="/{{ file.path|urlencode }}" 
                        class="btn btn-sm btn-outline-success me-1">下载</a>
                     {% if file.path|slice:'-4:' in '.png.jpg.jpeg.gif.bmp.tif.webp.svg.heic.raw.mp4.webm.ogg.mp3.wav.pdf.doc.docx.xls.xlsx.ppt.pptx' or file.path|slice:'-5:' in '.jpeg.tiff.heif' %}
-                    <a href="/preview/{{ file.path }}" 
+                    <a href="/{{ file.path|urlencode }}"
                        target="_blank"
                        class="btn btn-sm btn-outline-secondary me-1">预览</a>
                     {% endif %}
                     <i class="fa fa-copy text-info me-1" 
                        style="cursor:pointer;font-size:1.2rem"
                        title="复制下载链接"
-                       onclick="copyDownloadLink(this, '/download/{{ file.path }}')"></i>
+                       onclick="copyDownloadLink(this, '/{{ file.path|urlencode }}')"></i>
                     <i class="fa fa-qrcode text-primary me-1" 
                        style="cursor:pointer;font-size:1.2rem"
-                       data-url="/download/{{ file.path }}"
+                       data-url="/{{ file.path|urlencode }}"
                        onclick="showDownloadQR(this)"></i>
                 </div>
             </td>
