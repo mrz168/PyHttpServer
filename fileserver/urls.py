@@ -21,7 +21,6 @@ from file_manager import views
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', views.index, name='index'),
-    path('', views.index, name='index'),
     path('<path:file_path>/', views.serve_resource, name='serve_resource'),
     path('download/<path:file_path>/', views.download_file, name='download'),
     path('preview/<path:file_path>/', views.preview_file, name='preview'),

@@ -56,7 +56,7 @@
                     <a href="/{{ file.path|urlencode }}" 
                        class="btn btn-sm btn-outline-success me-1">下载</a>
                     {% if file.path|slice:'-4:' in '.png.jpg.jpeg.gif.bmp.tif.webp.svg.heic.raw.mp4.webm.ogg.mp3.wav.pdf.doc.docx.xls.xlsx.ppt.pptx' or file.path|slice:'-5:' in '.jpeg.tiff.heif' %}
-                    <a href="/{{ file.path|urlencode }}"
+                    <a href="/{{ file.path|urlencode }}?preview=true"
                        target="_blank"
                        class="btn btn-sm btn-outline-secondary me-1">预览</a>
                     {% endif %}
@@ -66,7 +66,7 @@
                        onclick="copyDownloadLink(this, '/{{ file.path|urlencode }}')"></i>
                     <i class="fa fa-qrcode text-primary me-1" 
                        style="cursor:pointer;font-size:1.2rem"
-                       data-url="/{{ file.path|urlencode }}"
+                       data-url="/{{ file.path|urlencode }}?preview=true"
                        onclick="showDownloadQR(this)"></i>
                 </div>
             </td>

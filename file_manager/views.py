@@ -1,5 +1,6 @@
 from django.shortcuts import render, HttpResponse, redirect
 from django.conf import settings
+from django.views.decorators.http import require_http_methods
 from django.http import FileResponse, JsonResponse
 from .file_handlers import list_files
 from .models import ShortURL
@@ -7,6 +8,7 @@ import os
 from django.views.decorators.csrf import csrf_exempt
 
 @csrf_exempt
+@require_http_methods(["POST"])
 def shorten_url(request):
     """
     生成短链接API
@@ -309,26 +311,51 @@ def serve_resource(request, file_path):
     Returns:
         HttpResponse: 文件下载/预览或目录浏览页面
     """
-    # 处理URL编码的路径
-    from urllib.parse import unquote
-    decoded_path = unquote(file_path)
-    
-    # 拼接路径并规范化
-    full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, decoded_path))
-    
-    # 安全校验
-    if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
-        return HttpResponse("无效的资源路径", status=400)
+    try:
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.info(f"原始file_path: {file_path}")
         
-    if not os.path.exists(full_path):
-        return HttpResponse("资源不存在", status=404)
-    
-    # 如果是目录，返回目录浏览页面
-    if os.path.isdir(full_path):
-        return index(request, file_path)
-    
-    # 如果是文件，根据类型返回预览或下载
-    return serve_file(request, file_path)
+        # 处理URL编码的路径
+        from urllib.parse import unquote
+        decoded_path = unquote(file_path)
+        logger.info(f"解码后路径: {decoded_path}")
+        
+        # 规范化路径
+        decoded_path = decoded_path.replace('\\', '/').strip('/')
+        logger.info(f"规范化路径: {decoded_path}")
+        
+        # 拼接完整路径
+        full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, decoded_path))
+        logger.info(f"完整文件路径: {full_path}")
+        
+        # 安全校验
+        if not os.path.abspath(full_path).startswith(os.path.abspath(settings.FILE_ROOT)):
+            logger.warning(f"路径越界: {full_path}")
+            return HttpResponse("无效的资源路径", status=400)
+            
+        if not os.path.exists(full_path):
+            logger.warning(f"文件不存在: {full_path}")
+            return HttpResponse("资源不存在", status=404)
+        
+        # 如果是目录，返回目录浏览页面
+        if os.path.isdir(full_path):
+            logger.info("返回目录浏览")
+            return index(request, file_path)
+        
+        # 如果是文件，根据请求参数决定是预览还是下载
+        if request.GET.get('preview') == 'true':
+            logger.info("返回预览页面")
+            return preview_file(request, file_path)
+        else:
+            logger.info("返回文件下载")
+            response = FileResponse(open(full_path, 'rb'))
+            response['Content-Disposition'] = f'attachment; filename="{os.path.basename(full_path)}"'
+            return response
+    except Exception as e:
+        import logging
+        logging.error(f"处理资源请求时出错: {str(e)}", exc_info=True)
+        return HttpResponse("服务器内部错误", status=500)
 
 def serve_file(request, file_path):
     """
@@ -347,36 +374,41 @@ def serve_file(request, file_path):
         404: 如果文件不存在
     """
     try:
+        import logging
+        logging.info(f"处理文件请求: {file_path}")
+        
         # 处理URL编码的路径
         from urllib.parse import unquote
         decoded_path = unquote(file_path)
         
-        # 移除可能的FILE_ROOT前缀和多余斜杠
-        decoded_path = decoded_path.replace('\\', '/').strip('/')
-        file_root = settings.FILE_ROOT.replace('\\', '/').rstrip('/')
-        if decoded_path.startswith(file_root):
-            decoded_path = decoded_path[len(file_root):].lstrip('/')
-        
         # 拼接路径并规范化
         full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, decoded_path))
+        logging.info(f"完整文件路径: {full_path}")
         
         # 安全校验
         if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
+            logging.warning(f"无效的文件路径: {full_path}")
             return HttpResponse("无效的文件路径", status=400)
             
         if not os.path.exists(full_path) or os.path.isdir(full_path):
+            logging.warning(f"文件不存在: {full_path}")
             return HttpResponse("文件不存在", status=404)
             
         # 获取文件类型
         ext = os.path.splitext(full_path)[1].lower()
+        logging.info(f"文件类型: {ext}")
         
         # 如果是图片、视频、音频、PDF或Office文档，尝试预览
         if ext in ('.png', '.jpg', '.jpeg', '.gif', '.bmp', '.mp4', '.webm', '.ogg', 
                   '.mp3', '.wav', '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx'):
+            logging.info("返回预览页面")
             return preview_file(request, file_path)
             
         # 其他文件直接下载
-        return FileResponse(open(full_path, 'rb'))
+        logging.info("返回文件下载")
+        response = FileResponse(open(full_path, 'rb'))
+        response['Content-Disposition'] = f'attachment; filename="{os.path.basename(full_path)}"'
+        return response
     except Exception as e:
         return HttpResponse("服务器内部错误", status=500)
 
