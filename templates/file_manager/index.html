@@ -39,7 +39,7 @@
                            class="text-decoration-none me-1">
                             <i class="fa fa-folder-open"></i>
                         </a>
-                        <a href="/{{ file.path|urlencode }}" class="text-decoration-none" title="{{ file.name }}">
+                        <a href="/{{ file.path|relpath }}" class="text-decoration-none" title="{{ file.name }}">
                             📁 {{ file.name }}
                         </a>
                     </span>
@@ -49,7 +49,7 @@
                 </div>
                 {% else %}
                 <div class="d-flex align-items-center">
-                    <a href="/{{ file.path|urlencode }}" class="text-decoration-none me-2" title="{{ file.name }}">
+                    <a href="/{{ file.path|relpath }}" class="text-decoration-none me-2" title="{{ file.name }}">
                         📄 {{ file.name }}
                     </a>
                 </div>
@@ -67,20 +67,20 @@
             {% if not file.is_dir %}
             <td>
                 <div class="d-flex align-items-center">
-                    <a href="/{{ file.path|urlencode }}" 
+                    <a href="/{{ file.path|relpath }}" 
                        class="btn btn-sm btn-outline-success me-1">下载</a>
                     {% if file.path|slice:'-4:' in '.png.jpg.jpeg.gif.bmp.tif.webp.svg.heic.raw.mp4.webm.ogg.mp3.wav.pdf.doc.docx.xls.xlsx.ppt.pptx' or file.path|slice:'-5:' in '.jpeg.tiff.heif' %}
-                    <a href="/{{ file.path|urlencode }}?preview=true"
+                    <a href="/{{ file.path|relpath }}?preview=true"
                        target="_blank"
                        class="btn btn-sm btn-outline-secondary me-1">预览</a>
                     {% endif %}
                     <i class="fa fa-copy text-info me-1" 
                        style="cursor:pointer;font-size:1.2rem"
                        title="复制下载链接"
-                       onclick="copyDownloadLink(this, '/{{ file.path|urlencode }}')"></i>
+                       onclick="copyDownloadLink(this, '/{{ file.path|relpath }}')"></i>
                     <i class="fa fa-qrcode text-primary me-1" 
                        style="cursor:pointer;font-size:1.2rem"
-                       data-url="/{{ file.path|urlencode }}?preview=true"
+                       data-url="/{{ file.path|relpath }}?preview=true"
                        onclick="showDownloadQR(this)"></i>
                 </div>
             </td>

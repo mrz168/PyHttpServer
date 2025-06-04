@@ -454,3 +454,38 @@ def download_file(request, file_path):
         return FileResponse(open(full_path, 'rb'))
     except Exception as e:
         return HttpResponse("服务器内部错误", status=500)
+
+def serve_media(request, rel_path):
+    """
+    简洁URL媒体文件服务视图
+    
+    Args:
+        request: HttpRequest对象
+        rel_path: 相对路径(如"视频/前世的脸-刘妍.mp4")
+            
+    Returns:
+        FileResponse: 文件响应
+        HttpResponse: 错误响应
+        
+    Raises:
+        404: 如果文件不存在
+        403: 如果路径越界
+    """
+    try:
+        # 将相对路径转换为绝对路径
+        full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, rel_path))
+        
+        # 安全检查：确保路径在FILE_ROOT下
+        if not os.path.abspath(full_path).startswith(os.path.abspath(settings.FILE_ROOT)):
+            return HttpResponse('路径越界', status=403)
+            
+        # 检查文件是否存在
+        if not os.path.isfile(full_path):
+            return HttpResponse('文件不存在', status=404)
+            
+        # 使用现有的serve_file逻辑
+        return serve_file(request, rel_path)
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error(f"文件服务错误: {str(e)}", exc_info=True)
+        return HttpResponse('服务器内部错误', status=500)
