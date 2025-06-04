@@ -6,26 +6,38 @@ from .file_handlers import list_files
 from .models import ShortURL
 import os
 from django.views.decorators.csrf import csrf_exempt
+from django.core.cache import cache
+
+from django.http import HttpRequest
+from django.http.response import JsonResponse
 
 @csrf_exempt
 @require_http_methods(["POST"])
-def shorten_url(request):
+def shorten_url(request: HttpRequest) -> JsonResponse:
     """
     生成短链接API
     
     Args:
         request: HttpRequest对象，可以包含:
-            POST数据: {'url': '原始URL'}
-            或GET参数: ?url=原始URL
-            或JSON body: {'url': '原始URL'}
+            - POST数据: {'url': '原始URL'}
+            - GET参数: ?url=原始URL
+            - JSON body: {'url': '原始URL'}
             
     Returns:
-        JsonResponse: 包含短链接信息或错误消息
-        
+        JsonResponse: 包含以下字段的JSON响应:
+            - shortUrl: 完整的短链接URL
+            - shortCode: 短链接代码
+            或错误信息:
+            - error: 错误描述
+            
     Raises:
-        400: URL参数缺失或无效
-        405: 请求方法不支持
-        500: 服务器内部错误
+        Http400: 当URL参数缺失或无效时
+        Http405: 当请求方法不支持时
+        Http500: 当服务器内部错误时
+        
+    Example:
+        >>> 请求: POST /api/shorten/ {'url': 'https://example.com'}
+        <<< 响应: {'shortUrl': 'http://short.ly/abc123', 'shortCode': 'abc123'}
     """
     if request.method == 'POST':
         try:
@@ -59,20 +71,27 @@ def shorten_url(request):
             return JsonResponse({'error': '服务器内部错误'}, status=500)
     return JsonResponse({'error': '只支持POST请求'}, status=405)
 
-def redirect_short_url(request, short_code):
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.shortcuts import redirect
+
+def redirect_short_url(request: HttpRequest, short_code: str) -> HttpResponse:
     """
-    短链接重定向
+    短链接重定向视图
     
     Args:
         request: HttpRequest对象
-        short_code: 短链接代码
-        
+        short_code: 短链接代码(字符串格式)
+            
     Returns:
         HttpResponseRedirect: 重定向到原始URL
         HttpResponse: 错误响应(404)
         
     Raises:
-        404: 如果短链接不存在
+        Http404: 当短链接不存在时
+        
+    Example:
+        >>> 请求: GET /s/abc123
+        <<< 响应: 重定向到原始URL或404错误
     """
     try:
         short_url = ShortURL.objects.get(short_code=short_code)
@@ -81,24 +100,48 @@ def redirect_short_url(request, short_code):
         return HttpResponse('短链接不存在', status=404)
 from django.core.paginator import Paginator
 
-def index(request, file_path=None):
+from django.http import HttpRequest, HttpResponse
+from typing import Optional
+
+def index(request: HttpRequest, file_path: Optional[str] = None) -> HttpResponse:
     """
-    文件浏览视图
+    文件浏览视图 - 显示指定路径下的文件和目录
     
     Args:
-        request: HttpRequest对象
-        file_path: 可选路径参数
-            path: 要浏览的路径(相对FILE_ROOT)
-            q: 搜索关键词
-            recursive: 是否递归搜索(true/false)
-            page: 分页页码
+        request: HttpRequest对象，包含查询参数:
+            - q: 搜索关键词(可选)
+            - recursive: 是否递归搜索(true/false, 默认为true)
+            - page: 分页页码(可选)
+            - limit: 每页显示数量(可选)
+            - sort: 排序字段(name/mtime, 默认为name)
+            - order: 排序顺序(asc/desc, 默认为asc)
+        file_path: 可选路径参数(相对FILE_ROOT的路径)
             
     Returns:
-        HttpResponse: 渲染的文件列表页面
+        HttpResponse: 渲染的文件列表页面，包含以下上下文:
+            - files: 文件/目录列表
+            - page_obj: 分页对象
+            - current_path: 当前路径
+            - root_path: 根路径
+            - breadcrumbs: 面包屑导航
+            - sort: 当前排序字段
+            - order: 当前排序顺序
         
     Raises:
-        PermissionError: 如果无法访问指定路径
+        PermissionError: 当无法访问指定路径时
+        Http400: 当路径越界时
+        
+    Example:
+        >>> 请求: GET /browse/?q=test&recursive=true&page=2
+        <<< 响应: 渲染的文件列表页面
     """
+    # 生成缓存键
+    cache_key = f"file_list:{file_path or 'root'}:{request.GET.urlencode()}"
+    
+    # 尝试从缓存获取
+    cached_result = cache.get(cache_key)
+    if cached_result:
+        return cached_result
     # 安全路径处理
     base_path = settings.FILE_ROOT
     
@@ -168,7 +211,7 @@ def index(request, file_path=None):
                 'url': f"/{quote(rel_to_base)}"
             })
     
-    return render(request, 'file_manager/index.html', {
+    response = render(request, 'file_manager/index.html', {
         'files': search_result['results'],
         'page_obj': page_obj,
         'current_path': current_path,
@@ -177,22 +220,40 @@ def index(request, file_path=None):
         'sort': sort,
         'order': order
     })
+    
+    # 设置缓存
+    cache.set(cache_key, response, settings.FILE_LIST_CACHE_TIMEOUT)
+    
+    return response
 
-def preview_file(request, file_path):
+from django.http import HttpRequest, HttpResponse
+from typing import Optional
+
+def preview_file(request: HttpRequest, file_path: str) -> HttpResponse:
     """
-    文件预览视图
+    文件预览视图 - 支持多种文件类型的预览
     
     Args:
         request: HttpRequest对象
         file_path: 要预览的文件路径(相对FILE_ROOT)
             
     Returns:
-        HttpResponse: 渲染的预览页面或错误响应
+        HttpResponse: 渲染的预览页面，根据文件类型返回不同模板:
+            - 图片(.png/.jpg/.jpeg/.gif/.bmp): preview_image.html
+            - 视频(.mp4/.webm/.ogg): preview_video.html
+            - 音频(.mp3/.wav/.ogg): preview_audio.html
+            - PDF(.pdf): preview_pdf.html
+            - Office文档(.doc/.docx/.xls/.xlsx/.ppt/.pptx): preview_office.html
+        HttpResponse: 错误响应(400/404/500)
         
     Raises:
-        400: 如果文件路径无效
-        404: 如果文件不存在
-        500: 如果发生服务器内部错误
+        Http400: 当文件路径无效时
+        Http404: 当文件不存在时
+        Http500: 当服务器内部错误时
+        
+    Example:
+        >>> 请求: GET /preview/path/to/image.jpg
+        <<< 响应: 图片预览页面或错误响应
     """
     try:
         # 处理URL编码的路径
@@ -297,9 +358,13 @@ def serve_pdf(request, file_path):
             return HttpResponse("文件不存在", status=404)
             
         # 设置PDF内容类型
+        # 处理中文文件名
+        filename = os.path.basename(full_path)
+        quoted_filename = quote(filename.encode('utf-8'))
+        
         response = FileResponse(open(full_path, 'rb'))
         response['Content-Type'] = 'application/pdf'
-        response['Content-Disposition'] = f'inline; filename="{os.path.basename(full_path)}"'
+        response['Content-Disposition'] = f'inline; filename*=UTF-8\'\'{quoted_filename}'
         return response
     except Exception as e:
         return HttpResponse("服务器内部错误", status=500)
@@ -353,8 +418,12 @@ def serve_resource(request, file_path):
             return preview_file(request, file_path)
         else:
             logger.info("返回文件下载")
+            # 处理中文文件名
+            filename = os.path.basename(full_path)
+            quoted_filename = quote(filename.encode('utf-8'))
+            
             response = FileResponse(open(full_path, 'rb'))
-            response['Content-Disposition'] = f'attachment; filename="{os.path.basename(full_path)}"'
+            response['Content-Disposition'] = f'attachment; filename*=UTF-8\'\'{quoted_filename}'
             return response
     except Exception as e:
         import logging
@@ -410,8 +479,12 @@ def serve_file(request, file_path):
             
         # 其他文件直接下载
         logging.info("返回文件下载")
+        # 处理中文文件名
+        filename = os.path.basename(full_path)
+        quoted_filename = quote(filename.encode('utf-8'))
+        
         response = FileResponse(open(full_path, 'rb'))
-        response['Content-Disposition'] = f'attachment; filename="{os.path.basename(full_path)}"'
+        response['Content-Disposition'] = f'attachment; filename*=UTF-8\'\'{quoted_filename}'
         return response
     except Exception as e:
         return HttpResponse("服务器内部错误", status=500)
@@ -432,8 +505,15 @@ def download_file(request, file_path):
         404: 如果文件不存在
     """
     try:
-        from urllib.parse import unquote
+        import logging
+        from urllib.parse import unquote, quote
+        
+        logger = logging.getLogger(__name__)
+        logger.info(f"开始处理下载请求，原始路径: {file_path}")
+        
+        # 解码路径
         decoded_path = unquote(file_path)
+        logger.info(f"解码后路径: {decoded_path}")
         
         # 移除可能的FILE_ROOT前缀和多余斜杠
         decoded_path = decoded_path.replace('\\', '/').strip('/')
@@ -443,17 +523,34 @@ def download_file(request, file_path):
         
         # 拼接路径并规范化
         full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, decoded_path))
+        logger.info(f"完整文件路径: {full_path}")
         
         # 安全校验
         if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
+            logger.warning(f"路径越界: {full_path}")
             return HttpResponse("无效的文件路径", status=400)
             
         if not os.path.exists(full_path) or os.path.isdir(full_path):
+            logger.warning(f"文件不存在: {full_path}")
             return HttpResponse("文件不存在", status=404)
-            
-        return FileResponse(open(full_path, 'rb'))
+        
+        # 处理中文文件名
+        filename = os.path.basename(full_path)
+        quoted_filename = quote(filename.encode('utf-8'))
+        
+        response = FileResponse(open(full_path, 'rb'))
+        response['Content-Disposition'] = f'attachment; filename*=UTF-8\'\'{quoted_filename}'
+        return response
+        
+    except FileNotFoundError:
+        logger.error(f"文件不存在: {full_path}")
+        return HttpResponse("文件不存在", status=404)
+    except PermissionError:
+        logger.error(f"无权限访问文件: {full_path}")
+        return HttpResponse("无权限访问文件", status=403)
     except Exception as e:
-        return HttpResponse("服务器内部错误", status=500)
+        logger.error(f"文件下载错误 - 路径: {full_path}, 错误: {str(e)}", exc_info=True)
+        return HttpResponse(f"服务器内部错误: {str(e)}", status=500)
 
 def serve_media(request, rel_path):
     """

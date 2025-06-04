@@ -121,6 +121,12 @@ USE_TZ = True  # 使用时区
 import os
 FILE_ROOT = os.path.join(BASE_DIR, 'file_storage')  # 重要：限制访问范围
 
+# 编码配置
+DEFAULT_CHARSET = 'utf-8'
+FILE_CHARSET = 'utf-8'
+
+# 确保文件系统正确处理中文路径
+os.environ['PYTHONIOENCODING'] = 'utf-8'
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
@@ -138,3 +144,18 @@ STATICFILES_DIRS = [BASE_DIR / 'static']  # 指定静态文件目录,开发环�
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Cache configuration
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'unique-snowflake',
+        'TIMEOUT': 300,  # 5分钟缓存时间
+        'OPTIONS': {
+            'MAX_ENTRIES': 1000  # 最大缓存条目数
+        }
+    }
+}
+
+# File list cache timeout (seconds)
+FILE_LIST_CACHE_TIMEOUT = 60 * 5  # 5分钟
