@@ -24,9 +24,6 @@ urlpatterns = [
     path('<path:file_path>/', views.serve_resource, name='serve_resource'),
     path('download/<path:file_path>/', views.download_file, name='download'),
     path('preview/<path:file_path>/', views.preview_file, name='preview'),
-    path('serve_pdf/<path:file_path>/', views.serve_pdf, name='serve_pdf'),
     path('api/shorten/', views.shorten_url, name='shorten_url'),
     path('s/<str:short_code>/', views.redirect_short_url, name='redirect_short_url'),
-    # 简洁URL模式
-    path('<path:rel_path>', views.serve_media, name='serve_media'),
 ]
