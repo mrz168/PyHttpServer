@@ -120,13 +120,13 @@ def index(request, file_path=None):
 
     # 移除查询参数处理，完全使用路径参数
 
-    # 获取分页参数
+    # 获取分页和排序参数
     limit = int(request.GET.get('limit', 10))
     page = int(request.GET.get('page', 1))
     offset = (page - 1) * limit
+    sort = request.GET.get('sort', 'name')  # 默认按名称排序
+    order = request.GET.get('order', 'asc')  # 默认升序
 
-    # 获取文件列表 (默认启用递归搜索)
-    recursive = request.GET.get('recursive', 'true').lower() == 'true'
     # 获取文件列表 (默认启用递归搜索)
     recursive = request.GET.get('recursive', 'true').lower() == 'true'
     search_result = list_files(
@@ -134,7 +134,9 @@ def index(request, file_path=None):
         request.GET.get('q'), 
         recursive,
         limit=limit,
-        offset=offset
+        offset=offset,
+        sort=sort,
+        order=order
     )
     
     # 转换文件路径为相对路径
@@ -171,7 +173,9 @@ def index(request, file_path=None):
         'page_obj': page_obj,
         'current_path': current_path,
         'root_path': base_path,
-        'breadcrumbs': breadcrumbs
+        'breadcrumbs': breadcrumbs,
+        'sort': sort,
+        'order': order
     })
 
 def preview_file(request, file_path):

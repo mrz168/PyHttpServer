@@ -6,17 +6,31 @@
 <table class="table table-hover">
     <thead class="table-light">
         <tr>
-            <th>文件名称</th>
+            <th>
+                <a href="?sort=name&order={% if sort == 'name' and order == 'asc' %}desc{% else %}asc{% endif %}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">
+                    文件名称
+                    {% if sort == 'name' %}
+                        <i class="fa fa-sort-{% if order == 'asc' %}up{% else %}down{% endif %}"></i>
+                    {% endif %}
+                </a>
+            </th>
             <th>文件路径</th>
             <th style="min-width:120px">文件大小</th>
-            <th style="min-width:180px">上传时间</th>
+            <th style="min-width:180px">
+                <a href="?sort=mtime&order={% if sort == 'mtime' and order == 'asc' %}desc{% else %}asc{% endif %}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">
+                    上传时间
+                    {% if sort == 'mtime' %}
+                        <i class="fa fa-sort-{% if order == 'asc' %}up{% else %}down{% endif %}"></i>
+                    {% endif %}
+                </a>
+            </th>
             <th style="min-width:200px">操作</th>
         </tr>
     </thead>
     <tbody>
         {% for file in files %}
         <tr>
-            <td>
+            <td style="max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ file.name }}">
                 {% if file.is_dir %}
                 <div class="d-flex align-items-center">
                     <span class="d-flex align-items-center me-2">
@@ -25,7 +39,7 @@
                            class="text-decoration-none me-1">
                             <i class="fa fa-folder-open"></i>
                         </a>
-                        <a href="/{{ file.path|urlencode }}" class="text-decoration-none">
+                        <a href="/{{ file.path|urlencode }}" class="text-decoration-none" title="{{ file.name }}">
                             📁 {{ file.name }}
                         </a>
                     </span>
@@ -35,13 +49,13 @@
                 </div>
                 {% else %}
                 <div class="d-flex align-items-center">
-                    <a href="/{{ file.path|urlencode }}" class="text-decoration-none me-2">
+                    <a href="/{{ file.path|urlencode }}" class="text-decoration-none me-2" title="{{ file.name }}">
                         📄 {{ file.name }}
                     </a>
                 </div>
                 {% endif %}
             </td>
-            <td>{{ file.display_path }}</td>
+            <td style="max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ file.display_path }}">{{ file.display_path }}</td>
             <td>
                 {% if file.is_dir %}
                 ~{{ file.size|filesizeformat }}
@@ -80,8 +94,8 @@
 <div class="pagination mt-4">
     <span class="step-links">
         {% if page_obj.has_previous %}
-            <a href="?page=1{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">&laquo; 首页</a>
-            <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">上一页</a>
+            <a href="?page=1{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if order %}&order={{ order }}{% endif %}" class="btn btn-sm btn-outline-primary">&laquo; 首页</a>
+            <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if order %}&order={{ order }}{% endif %}" class="btn btn-sm btn-outline-primary">上一页</a>
         {% endif %}
 
         <span class="current">
@@ -89,8 +103,8 @@
         </span>
 
         {% if page_obj.has_next %}
-            <a href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">下一页</a>
-            <a href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}" class="btn btn-sm btn-outline-primary">末页 &raquo;</a>
+            <a href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if order %}&order={{ order }}{% endif %}" class="btn btn-sm btn-outline-primary">下一页</a>
+            <a href="?page={{ page_obj.paginator.num_pages }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if sort %}&sort={{ sort }}{% endif %}{% if order %}&order={{ order }}{% endif %}" class="btn btn-sm btn-outline-primary">末页 &raquo;</a>
         {% endif %}
     </span>
 </div>
