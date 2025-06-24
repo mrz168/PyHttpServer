@@ -5,6 +5,7 @@
 ## 功能特性
 
 ### 文件管理
+
 - 多级目录浏览与导航
 - 文件/文件夹列表展示
 - 文件大小、修改时间等元数据展示
@@ -12,6 +13,7 @@
 - 分页浏览支持大量文件
 
 ### 文件预览
+
 - **图片预览**：支持PNG/JPG/GIF/BMP等格式
   - 缩略图展示
   - 原图查看
@@ -29,6 +31,7 @@
   - 文本文件高亮显示
 
 ### 文件操作
+
 - 文件下载（单文件/批量下载）
 - 文件分享：
   - 生成下载链接
@@ -40,6 +43,7 @@
   - 递归搜索子目录
 
 ### 系统特性
+
 - **安全控制**：
   - 路径安全检查
   - 文件权限控制
@@ -53,6 +57,7 @@
   - 异步处理大文件
 
 ### 管理功能
+
 - 用户权限管理
 - 文件访问日志
 - 系统状态监控
@@ -70,6 +75,7 @@
 ### 依赖说明
 
 核心依赖及版本：
+
 - `django-bootstrap5==25.1`: 前端UI框架
 - `django-simpleui==2025.5.262`: 后台管理界面美化
 - `qrcode==8.2`: 二维码生成
@@ -80,41 +86,40 @@
 ### 开发环境安装
 
 1. 克隆项目：
+
 ```bash
-git clone [项目地址]
-cd fileserver
+git clone https://gitcode.com/ibobcheung/PyHttpServer.git
+cd PyHttpServer
 ```
 
 2. 创建虚拟环境：
+
 ```bash
 python -m venv .venv
 source .venv/bin/activate  # Linux/Mac
-.venv\Scripts\activate     # Windows
+.venv\Scripts\activate.ps1     # Windows PowerShell
 ```
 
 3. 安装依赖：
+
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 ```
 
-4. 配置环境变量：
-复制`.env.example`为`.env`并修改：
-```ini
-FILE_ROOT=/path/to/your/files
-DEBUG=True
-```
+4. 初始化数据库：
 
-5. 初始化数据库：
 ```bash
 python manage.py migrate
 ```
 
-6. 创建管理员：
+5. 创建管理员：
+
 ```bash
 python manage.py createsuperuser
 ```
 
-7. 运行开发服务器：
+6. 运行开发服务器：
+
 ```bash
 python manage.py runserver
 ```
@@ -122,11 +127,13 @@ python manage.py runserver
 ### 生产环境部署
 
 1. 安装Gunicorn：
+
 ```bash
 pip install gunicorn
 ```
 
 2. 配置Nginx示例：
+
 ```nginx
 server {
     listen 80;
@@ -145,6 +152,7 @@ server {
 ```
 
 3. 启动服务：
+
 ```bash
 gunicorn --workers 4 --bind 0.0.0.0:8000 fileserver.wsgi:application
 ```
@@ -152,6 +160,7 @@ gunicorn --workers 4 --bind 0.0.0.0:8000 fileserver.wsgi:application
 ### 性能优化建议
 
 - 启用缓存：
+
 ```python
 CACHES = {
     'default': {
@@ -162,11 +171,13 @@ CACHES = {
 ```
 
 - 静态文件收集：
+
 ```bash
 python manage.py collectstatic
 ```
 
 - 启用Gzip压缩：
+
 ```python
 MIDDLEWARE = [
     'django.middleware.gzip.GZipMiddleware',
@@ -179,6 +190,7 @@ MIDDLEWARE = [
 ### 文件浏览
 
 访问`/`查看文件列表：
+
 - 点击文件夹进入子目录
 - 使用搜索框查找文件
 - 分页浏览大量文件
@@ -193,6 +205,7 @@ MIDDLEWARE = [
 ### 短链接服务
 
 POST请求`/api/shorten/`生成短链接：
+
 ```json
 {
   "url": "http://example.com/download?path=file.pdf"
@@ -200,6 +213,7 @@ POST请求`/api/shorten/`生成短链接：
 ```
 
 返回：
+
 ```json
 {
   "shortUrl": "http://yoursite.com/s/abc123",
@@ -213,7 +227,7 @@ POST请求`/api/shorten/`生成短链接：
 
 ### 项目结构
 
-```
+```shell
 fileserver/
 ├── file_manager/        # 文件管理应用
 │   ├── file_handlers.py # 文件处理逻辑
@@ -234,6 +248,7 @@ fileserver/
 ## 贡献指南
 
 欢迎提交Pull Request。提交前请确保：
+
 1. 通过所有测试
 2. 更新相关文档
 3. 遵循代码风格指南
