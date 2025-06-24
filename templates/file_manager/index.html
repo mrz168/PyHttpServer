@@ -37,7 +37,6 @@
                         <a href="#collapse{{ forloop.counter }}" 
                            data-bs-toggle="collapse" 
                            class="text-decoration-none me-1">
-                            <i class="fa fa-folder-open"></i>
                         </a>
                         <a href="/{{ file.path|relpath }}" class="text-decoration-none" title="{{ file.name }}">
                             📁 {{ file.name }}
@@ -49,9 +48,9 @@
                 </div>
                 {% else %}
                 <div class="d-flex align-items-center">
-                    <a href="/{{ file.path|relpath }}" class="text-decoration-none me-2" title="{{ file.name }}">
+                    <span class="me-2" title="{{ file.name }}">
                         📄 {{ file.name }}
-                    </a>
+                    </span>
                 </div>
                 {% endif %}
             </td>
