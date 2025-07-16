@@ -307,6 +307,17 @@ def preview_file(request: HttpRequest, file_path: str) -> HttpResponse:
             'file_path': file_path,
             'file_name': os.path.basename(file_path)
         })
+    elif ext in ['.xls', '.xlsx']:
+        try:
+            import pandas as pd
+            df = pd.read_excel(full_path)
+            html_table = df.to_html(index=False, classes="table table-bordered table-sm")
+        except Exception as e:
+            html_table = f'<div class="alert alert-danger">Excel 解析失败: {e}</div>'
+        return render(request, 'file_manager/preview_excel.html', {
+            'file_path': file_path,
+            'html_table': html_table,
+        })
     return HttpResponse("Preview not supported for this file type", status=400)
 
 def serve_pdf(request, file_path):

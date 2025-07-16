@@ -1,0 +1,8 @@
+{% extends "file_manager/base.html" %}
+{% block content %}
+<h5>文档预览: {{ file_path }}</h5>
+<div style="overflow-x:auto;">
+    {{ html_table|safe }}
+</div>
+<a href="{% url 'download' file_path=file_path %}" class="btn btn-primary mt-3">下载</a>
+{% endblock %} 
