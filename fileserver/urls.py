@@ -23,7 +23,9 @@ urlpatterns = [
     path('', views.index, name='index'),
     path('preview/<path:file_path>', views.preview_file, name='preview'),
     path('download/<path:file_path>', views.download_file, name='download'),
+    path('serve_pdf/<path:file_path>', views.serve_pdf, name='serve_pdf'),
     path('api/shorten/', views.shorten_url, name='shorten_url'),
     path('s/<str:short_code>', views.redirect_short_url, name='redirect_short_url'),
     path('<path:file_path>', views.serve_resource, name='serve_resource'),
+    
 ]
