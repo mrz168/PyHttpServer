@@ -256,6 +256,11 @@ def preview_file(request: HttpRequest, file_path: str) -> HttpResponse:
         >>> 请求: GET /preview/path/to/image.jpg
         <<< 响应: 图片预览页面或错误响应
     """
+    import logging
+    logging.warning(f"preview_file: file_path={file_path!r}, type={type(file_path)}")
+    # 视图层保险处理，file_path必须为非空字符串
+    if not file_path or not isinstance(file_path, str) or file_path.strip() == '':
+        return HttpResponse(f"file_path无效，无法预览，file_path={file_path!r}, type={type(file_path)}", status=400)
     try:
         from urllib.parse import unquote
         decoded_path = unquote(file_path)

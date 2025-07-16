@@ -5,12 +5,12 @@
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
             <h5 class="mb-0">文档预览: {{ file_name }}</h5>
-            <a href="{% url 'download' file_path=file_path|urlencode %}" class="btn btn-sm btn-primary">下载</a>
+            <a href="{% url 'download' file_path=file_path %}" class="btn btn-sm btn-primary">下载</a>
             {% if file_path|slice:'-4:' == '.pdf' %}
             <div id="pdf-preview" style="width: 100%; height: 70vh;"></div>
             <script>
                 document.addEventListener('DOMContentLoaded', function() {
-                    const url = "{% url 'download' file_path=file_path|urlencode %}";
+                    const url = "{% url 'download' file_path=file_path %}";
                     document.getElementById('pdf-preview').innerHTML = `<iframe src='${url}' style='width:100%;height:100%;border:none;'></iframe>`;
                 });
             </script>
@@ -18,7 +18,7 @@
             <div id="doc-preview" style="width: 100%; height: 70vh;"></div>
             <script>
                 document.addEventListener('DOMContentLoaded', function() {
-                    const url = "{% url 'download' file_path=file_path|urlencode %}";
+                    const url = "{% url 'download' file_path=file_path %}";
                     fetch(url)
                         .then(response => response.blob())
                         .then(blob => {
@@ -35,7 +35,7 @@
             <div id="xls-preview" style="width: 100%; height: 70vh;"></div>
             <script>
                 document.addEventListener('DOMContentLoaded', function() {
-                    const url = "{% url 'download' file_path=file_path|urlencode %}";
+                    const url = "{% url 'download' file_path=file_path %}";
                     fetch(url)
                         .then(response => response.blob())
                         .then(blob => {
@@ -52,7 +52,7 @@
             <div id="ppt-preview" style="width: 100%; height: 70vh;"></div>
             <script>
                 document.addEventListener('DOMContentLoaded', function() {
-                    const url = "{% url 'download' file_path=file_path|urlencode %}";
+                    const url = "{% url 'download' file_path=file_path %}";
                     fetch(url)
                         .then(response => response.blob())
                         .then(blob => {

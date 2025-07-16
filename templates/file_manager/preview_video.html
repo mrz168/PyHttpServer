@@ -8,9 +8,9 @@
             <a href="{% url 'download' file_path=file_path %}" class="btn btn-sm btn-primary">下载</a>
         </div>
         <div class="card-body">
-            {% if file_path and file_path|length > 0 %}
+                {% if file_path and file_path|length > 0 %}
                 <video controls style="width: 100%; max-height: 80vh;">
-                    <source src="{% url 'download' file_path=file_path|urlencode %}" type="video/{{ file_path|slice:'-3:'|lower }}">
+                    <source src="{% url 'download' file_path=file_path %}" type="video/{{ file_path|slice:'-3:'|lower }}">
                     您的浏览器不支持视频播放
                 </video>
             {% else %}
