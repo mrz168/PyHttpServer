@@ -8,10 +8,14 @@
             <a href="{% url 'download' %}?path={{ file_path|urlencode }}" class="btn btn-sm btn-primary">下载</a>
         </div>
         <div class="card-body text-center">
-            <img src="{% url 'download' %}?path={{ file_path|urlencode }}" 
-                 class="img-fluid" 
-                 style="max-height: 80vh; max-width: 100%;"
-                 alt="{{ file_name }}">
+            {% if file_path and file_path|length > 0 %}
+                <img src="{% url 'download' file_path=file_path|urlencode %}"
+                     class="img-fluid"
+                     style="max-height: 80vh; max-width: 100%;"
+                     alt="{{ file_name }}">
+            {% else %}
+                <p class="text-danger">图片路径无效</p>
+            {% endif %}
         </div>
     </div>
 </div>

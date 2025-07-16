@@ -10,6 +10,7 @@ from django.core.cache import cache
 
 from django.http import HttpRequest
 from django.http.response import JsonResponse
+from urllib.parse import quote
 
 @csrf_exempt
 @require_http_methods(["POST"])
@@ -256,67 +257,51 @@ def preview_file(request: HttpRequest, file_path: str) -> HttpResponse:
         <<< 响应: 图片预览页面或错误响应
     """
     try:
-        # 处理URL编码的路径
         from urllib.parse import unquote
         decoded_path = unquote(file_path)
-        
-        # 移除可能的FILE_ROOT前缀和多余斜杠
-        decoded_path = decoded_path.replace('\\', '/').strip('/')
-        file_root = settings.FILE_ROOT.replace('\\', '/').rstrip('/')
-        if decoded_path.startswith(file_root):
-            decoded_path = decoded_path[len(file_root):].lstrip('/')
-        
-        # 拼接路径并规范化
         full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, decoded_path))
-        
-        # 安全校验
         if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
             return HttpResponse("无效的文件路径", status=400)
-            
-        # 安全校验
         if not os.path.exists(full_path) or os.path.isdir(full_path):
             return HttpResponse("文件不存在", status=404)
+        # 保证file_path为非空字符串且无首尾斜杠
+        if file_path and isinstance(file_path, str):
+            file_path = file_path.strip("/")
+        else:
+            file_path = ""
     except Exception as e:
         return HttpResponse("服务器内部错误", status=500)
-    
-    # 获取文件类型
-    ext = os.path.splitext(full_path)[1].lower()
-    
-    # 图片预览
+    # 获取文件扩展名，防止None异常
+    ext = os.path.splitext(full_path)[1]
+    if ext:
+        ext = ext.lower()
+    else:
+        ext = ''
     if ext in ('.png', '.jpg', '.jpeg', '.gif', '.bmp'):
         return render(request, 'file_manager/preview_image.html', {
             'file_path': file_path,
             'file_name': os.path.basename(file_path)
         })
-    
-    # 视频预览
     elif ext in ('.mp4', '.webm', '.ogg'):
         return render(request, 'file_manager/preview_video.html', {
             'file_path': file_path,
             'file_name': os.path.basename(file_path)
         })
-    
-    # 音频预览
     elif ext in ('.mp3', '.wav', '.ogg'):
         return render(request, 'file_manager/preview_audio.html', {
             'file_path': file_path,
             'file_name': os.path.basename(file_path)
         })
-    
-    # PDF文件预览 (使用iframe)
     elif ext == '.pdf':
         return render(request, 'file_manager/preview_pdf.html', {
             'file_path': file_path,
             'file_name': os.path.basename(file_path)
         })
-    
-    # 其他Office文档预览 (使用浏览器内置功能)
     elif ext in ('.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx'):
         return render(request, 'file_manager/preview_office.html', {
             'file_path': file_path,
             'file_name': os.path.basename(file_path)
         })
-    
     return HttpResponse("Preview not supported for this file type", status=400)
 
 def serve_pdf(request, file_path):
