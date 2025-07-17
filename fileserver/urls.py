@@ -24,8 +24,8 @@ urlpatterns = [
     path('preview/<path:file_path>', views.preview_file, name='preview'),
     path('download/<path:file_path>', views.download_file, name='download'),
     path('serve_pdf/<path:file_path>', views.serve_pdf, name='serve_pdf'),
-    path('api/shorten/', views.shorten_url, name='shorten_url'),
-    path('s/<str:short_code>', views.redirect_short_url, name='redirect_short_url'),
+    path('api/shorten/', views.shorten_url, name='shorten_url'),  # 生成短链，用于二维码
+    path('s/<str:short_code>/', views.redirect_short_url, name='redirect_short_url'),  # 重定向短链到实现下载链接
     path('<path:file_path>', views.serve_resource, name='serve_resource'),
     
 ]

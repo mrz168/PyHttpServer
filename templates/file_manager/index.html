@@ -79,7 +79,7 @@
                        onclick="copyDownloadLink(this, '/{{ file.path|relpath }}')"></i>
                     <i class="fa fa-qrcode text-primary me-1" 
                        style="cursor:pointer;font-size:1.2rem"
-                       data-url="{% url 'preview' file_path=file.path|relpath %}"
+                       data-url="/{{ file.path|relpath }}"
                        onclick="showDownloadQR(this)"></i>
                 </div>
             </td>
