@@ -1,233 +1,156 @@
-# Flie Management System
+# Django 文件管理系统
 
-基于Django的文件管理系统，提供文件浏览、预览、下载和短链接服务。
+基于 Django 的现代化文件管理系统，支持多级目录浏览、文件上传、在线预览、下载、短链分享、二维码扫码下载、后台多级目录管理等功能。适用于企业、团队或个人的文件共享与管理场景。
 
-## 功能特性
+![首页示例](image.png)
 
-### 文件管理
+---
 
-- 多级目录浏览与导航
-- 文件/文件夹列表展示
-- 文件大小、修改时间等元数据展示
-- 面包屑导航快速定位
-- 分页浏览支持大量文件
+## 主要功能
 
-### 文件预览
+### 1. 文件浏览与多级目录管理
+- 支持多级目录递归浏览与导航
+- 文件/文件夹列表展示，显示文件大小、修改时间等元数据
+- 面包屑导航，快速定位任意目录
+- 支持分页浏览大量文件
 
-- **图片预览**：支持PNG/JPG/GIF/BMP等格式
-  - 缩略图展示
-  - 原图查看
-  - 幻灯片模式浏览
-- **视频预览**：支持MP4/WebM/OGG格式
-  - 内置播放器
-  - 全屏播放
-  - 倍速控制
-- **音频预览**：支持MP3/WAV/OGG格式
-  - 内置播放器
-  - 进度控制
-- **文档预览**：
-  - PDF文档在线阅读
-  - Office文档(DOC/DOCX/XLS/XLSX/PPT/PPTX)在线查看
-  - 文本文件高亮显示
+### 2. 文件上传与后台管理
+- 支持通过 Django Admin 后台上传文件到任意多级目录
+- 可选择/新建上传目录，自动创建多级目录
+- 自动填充文件名，支持中文路径
+- 后台支持文件重命名、删除、目录管理等操作
 
-### 文件操作
+### 3. 文件预览与下载
+- 图片、音频、视频、PDF 支持在线预览
+- Office 文件（Word/Excel/PPT）支持下载提示
+- 所有文件均可一键下载，支持大文件断点续传（依赖前端实现）
 
-- 文件下载（单文件/批量下载）
-- 文件分享：
-  - 生成下载链接
-  - 创建二维码分享
-  - 短链接生成服务
-- 文件搜索：
-  - 关键字搜索
-  - 按类型筛选
-  - 递归搜索子目录
+### 4. 文件分享与短链/二维码
+- 一键生成文件短链，支持扫码二维码直接下载
+- 短链支持外部直链和本地直链，扫码即跳转
+- 短链自动兼容有无斜杠
 
-### 系统特性
+### 5. 文件搜索与筛选
+- 支持关键字搜索、类型筛选、递归子目录搜索
+- 支持按名称、修改时间排序
 
-- **安全控制**：
-  - 路径安全检查
-  - 文件权限控制
-  - 防路径遍历攻击
-- **响应式设计**：
-  - 适配PC/平板/手机
-  - 暗黑/明亮主题
-- **性能优化**：
-  - 文件列表缓存
-  - 懒加载预览
-  - 异步处理大文件
+### 6. 安全与权限
+- 路径安全校验，防止目录遍历攻击
+- 支持后台权限管理（基于 Django Admin）
 
-### 管理功能
+### 7. 其它特性
+- 响应式设计，适配 PC/平板/手机
+- 支持中英文路径和文件名
+- 支持缓存优化、异步处理大文件
 
-- 用户权限管理
-- 文件访问日志
-- 系统状态监控
-- 存储空间统计
+---
 
 ## 安装与部署
 
 ### 环境要求
 
-- Python 3.13.2 (推荐)
+- Python 3.8+
 - Django 5.2+
-- 数据库(SQLite/MySQL/PostgreSQL)
-- Node.js 16+ (可选，用于前端构建)
+- 数据库：SQLite（默认）、MySQL、PostgreSQL 均可
+- Node.js 16+（可选，仅用于前端构建）
+- 推荐操作系统：Windows/Linux/Mac
 
-### 依赖说明
+### 安装步骤
 
-核心依赖及版本：
+1. **克隆项目**
+   ```bash
+   git clone https://gitcode.com/ibobcheung/PyHttpServer.git
+   cd PyHttpServer
 
-- `django-bootstrap5==25.1`: 前端UI框架
-- `django-simpleui==2025.5.262`: 后台管理界面美化
-- `qrcode==8.2`: 二维码生成
-- `uvicorn==0.29.0`: ASGI服务器
-- `Django==5.2.1`: Web框架
-- `sqlparse==0.5.3`: SQL解析
+   # 创建虚拟环境
+   python -m venv .venv
 
-### 开发环境安装
+   # 激活虚拟环境
+   .venv\script\active
+   ```
 
-1. 克隆项目：
+2. **安装依赖**
+   ```bash
+   pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/
+   ```
 
-```bash
-git clone https://gitcode.com/ibobcheung/PyHttpServer.git
-cd PyHttpServer
+3. **初始化数据库**
+   ```bash
+   python manage.py migrate
+   ```
+
+4. **创建超级用户**
+   ```bash
+   python manage.py createsuperuser
+   ```
+
+5. **启动服务**
+   ```bash
+   python manage.py runserver 0.0.0.0:8000
+   ```
+
+6. **访问后台**
+   - 文件管理前台：http://localhost:8000/
+   - 管理后台：http://localhost:8000/admin/
+
+
+## Windows系统部署
+
+### 1. 安装nginx
+
+使用项目`nginx\nginx.conf`文件覆盖nginx的配置文件
+
+### 2. 安装 waitress
+
+```
+pip install waitress
 ```
 
-2. 创建虚拟环境：
+### 3. 修改setting_pro.py后覆盖setting.py
 
-```bash
-python -m venv .venv
-source .venv/bin/activate  # Linux/Mac
-.venv\Scripts\activate.ps1     # Windows PowerShell
-```
+### 4. 将项目代码放在`nginx\html`目录
 
-3. 安装依赖：
+比如：D:\DevEnv\nginx-1.25.4\html\PyHttpServer
 
-```bash
-pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
-```
+### 5. 点击 `start_nginx_app.bat` 启动项目
 
-4. 初始化数据库：
+### 主要依赖
 
-```bash
-python manage.py migrate
-```
+- Django
+- django-bootstrap5
+- django-simpleui
+- qrcode
+- uvicorn
+- sqlparse
 
-5. 创建管理员：
-
-```bash
-python manage.py createsuperuser
-```
-
-6. 运行开发服务器：
-
-```bash
-python manage.py runserver
-```
-
-### 生产环境部署
-
-1. 安装Gunicorn：
-
-```bash
-pip install gunicorn
-```
-
-2. 配置Nginx示例：
-
-```nginx
-server {
-    listen 80;
-    server_name yourdomain.com;
-
-    location / {
-        proxy_pass http://127.0.0.1:8000;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-
-    location /static/ {
-        alias /path/to/your/staticfiles/;
-    }
-}
-```
-
-3. 启动服务：
-
-```bash
-gunicorn --workers 4 --bind 0.0.0.0:8000 fileserver.wsgi:application
-```
-
-### 性能优化建议
-
-- 启用缓存：
-
-```python
-CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.memcached.MemcachedCache',
-        'LOCATION': '127.0.0.1:11211',
-    }
-}
-```
-
-- 静态文件收集：
-
-```bash
-python manage.py collectstatic
-```
-
-- 启用Gzip压缩：
-
-```python
-MIDDLEWARE = [
-    'django.middleware.gzip.GZipMiddleware',
-    # ...
-]
-```
+---
 
 ## 使用说明
 
-### 文件浏览
+### 文件上传与管理
 
-访问`/`查看文件列表：
+- 登录后台 `/admin/`，在“文件上传”模块可上传文件，选择或新建多级目录。
+- 支持批量上传、重命名、删除、目录独立创建等操作。
 
-- 点击文件夹进入子目录
-- 使用搜索框查找文件
-- 分页浏览大量文件
+### 文件浏览与预览
 
-### 文件操作
+- 前台首页即为文件浏览器，支持多级目录切换、文件搜索、分页等。
+- 支持图片、音视频、PDF 在线预览，Office 文件可下载本地打开。
 
-- 下载：点击文件下载按钮
-- 预览：支持的文件类型会自动显示预览按钮
-- 复制链接：点击复制图标获取文件下载链接
-- 生成二维码：点击二维码图标生成下载二维码
+### 文件分享与二维码
 
-### 短链接服务
+- 每个文件右侧有“二维码”按钮，点击可生成短链二维码，扫码即可下载。
+- 短链接口：`/api/shorten/`，扫码跳转接口：`/s/<short_code>/`
 
-POST请求`/api/shorten/`生成短链接：
+### 目录管理
 
-```json
-{
-  "url": "http://example.com/download?path=file.pdf"
-}
+- 后台支持目录独立创建、递归展示所有多级目录，支持 AJAX 实时刷新。
+
+---
+
+## 项目结构
+
 ```
-
-返回：
-
-```json
-{
-  "shortUrl": "http://yoursite.com/s/abc123",
-  "shortCode": "abc123"
-}
-```
-
-访问`/s/短码`重定向到原始URL
-
-## 开发指南
-
-### 项目结构
-
-```shell
 fileserver/
 ├── file_manager/        # 文件管理应用
 │   ├── file_handlers.py # 文件处理逻辑
@@ -240,19 +163,28 @@ fileserver/
 └── file_storage/        # 文件存储目录
 ```
 
-### 配置选项
+---
 
-- `FILE_ROOT`: 文件存储根目录
-- `FILE_PREVIEW_MAX_SIZE`: 预览文件大小限制(默认10MB)
+## 常见问题
 
-## 贡献指南
+- **扫码短链二维码提示资源不存在？**
+  - 请确保短链路由 `/s/<short_code>/` 在 `urls.py` 中优先于 catch-all 路由，且支持结尾斜杠。
+  - 生成短链时请使用实际可访问的主机名/IP，不要用 `localhost`。
+  - 手机扫码需与服务器在同一局域网，或服务器已开放公网访问。
 
-欢迎提交Pull Request。提交前请确保：
+- **上传文件时目录选择无效？**
+  - 请确保已正确填写多级目录路径，支持自动创建。
 
-1. 通过所有测试
-2. 更新相关文档
-3. 遵循代码风格指南
+- **预览/下载异常？**
+  - 检查文件是否真实存在，路径是否正确，服务器是否有权限访问。
 
-## 许可证
+---
 
-MIT License
+## 贡献与许可
+
+欢迎提交 Pull Request，贡献代码或建议。  
+本项目采用 MIT License 开源。
+
+---
+
+如需详细定制或有其它问题，请查阅源码或联系维护者。
