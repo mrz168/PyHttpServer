@@ -49,6 +49,7 @@ class FileAdmin(admin.ModelAdmin):
         urls = super().get_urls()
         custom_urls = [
             path('get_directories/', self.admin_site.admin_view(self.get_directories_view), name='get_directories'),
+            path('create_directory/', self.admin_site.admin_view(self.create_directory_view), name='create_directory'),
             path('file_upload/', self.admin_site.admin_view(self.upload_view), name='file_upload'),
             path('file_delete/', self.admin_site.admin_view(self.delete_view), name='file_delete'),
             path('file_rename/', self.admin_site.admin_view(self.rename_view), name='file_rename'),
@@ -79,6 +80,22 @@ class FileAdmin(admin.ModelAdmin):
         
         dirs = get_directories_recursive(settings.FILE_ROOT)
         return JsonResponse({'directories': sorted(dirs)})
+    
+    def create_directory_view(self, request):
+        """创建目录视图"""
+        if not request.user.is_staff:
+            return JsonResponse({'error': '权限不足'}, status=403)
+        if request.method == 'POST':
+            dir_path = request.POST.get('dir_path', '').strip()
+            if not dir_path:
+                return JsonResponse({'error': '目录路径不能为空'}, status=400)
+            try:
+                full_path = os.path.join(settings.FILE_ROOT, dir_path)
+                os.makedirs(full_path, exist_ok=True)
+                return JsonResponse({'success': True, 'message': f'目录 {dir_path} 创建成功'})
+            except Exception as e:
+                return JsonResponse({'error': f'创建目录失败: {str(e)}'}, status=500)
+        return JsonResponse({'error': '请求方法不支持'}, status=405)
     
     def save_model(self, request, obj, form, change):
         # 自动设置文件名
@@ -176,6 +193,7 @@ class FileAdmin(admin.ModelAdmin):
         """重写列表视图添加自定义按钮"""
         extra_context = extra_context or {}
         extra_context['file_root'] = settings.FILE_ROOT
+        extra_context['show_directory_management'] = True
         return super().changelist_view(request, extra_context=extra_context)
 
 # 恢复默认admin标题设置

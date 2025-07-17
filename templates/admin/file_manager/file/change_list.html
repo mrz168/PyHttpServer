@@ -1,0 +1,179 @@
+{% extends "admin/change_list.html" %}
+{% load i18n admin_urls %}
+
+{% block object-tools-items %}
+    {{ block.super }}
+    {% if show_directory_management %}
+    <li>
+        <a href="#" onclick="showDirectoryManager(); return false;" class="addlink">
+            目录管理
+        </a>
+    </li>
+    {% endif %}
+{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<style>
+.directory-manager {
+    position: fixed;
+    top:50%;
+    left: 50ansform: translate(-50%, -50%);
+    background: white;
+    border: 2px solid #ccc;
+    border-radius: 8x;
+    padding: 20;
+    z-index: 1000;
+    box-shadow: 0 4px 8 rgba(0,0,0,0.3);
+    max-width: 500;
+    width: 90
+}
+
+.directory-manager h2 [object Object]
+    margin-top: 0
+    color: #333
+}
+
+.directory-manager input[type="text"] {
+    width: 100;
+    padding:8px;
+    margin: 10px 0 border: 1px solid #ddd;
+    border-radius: 4
+}
+
+.directory-manager button[object Object]
+    margin: 5px;
+    padding: 8px16;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.directory-manager .btn-primary {
+    background-color: #7;
+    color: white;
+}
+
+.directory-manager .btn-secondary {
+    background-color: #6;
+    color: white;
+}
+
+.directory-manager .btn-success {
+    background-color: #28;
+    color: white;
+}
+
+.overlay {
+    position: fixed;
+    top: 0;
+    left:0
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,00.5;
+    z-index:999
+</style>
+
+<script>
+function showDirectoryManager() {
+    const overlay = document.createElement('div');
+    overlay.className = 'overlay';
+    
+    const manager = document.createElement('div');
+    manager.className = directory-manager';
+    manager.innerHTML = `
+        <h2>目录管理</h2>
+        <div>
+            <label>创建新目录:</label>
+            <input type=text id="new_dir_path" placeholder=输入目录路径（支持多级，如：文档/2024/图片）">
+            <button class="btn-success" onclick=createDirectory()">创建目录</button>
+            <button class="btn-secondary" onclick="closeDirectoryManager()">关闭</button>
+        </div>
+        <div style="margin-top: 20x;">
+            <label>现有目录:</label>
+            <div id="directory_list" style=max-height: 200; overflow-y: auto; border: 1px solid #ddd; padding: 10px; margin-top: 10px;">
+                加载中...
+            </div>
+            <button class="btn-primary onclick="refreshDirectoryList()" style="margin-top: 10px;>刷新目录列表</button>
+        </div>
+    `;
+    
+    document.body.appendChild(overlay);
+    document.body.appendChild(manager);
+    
+    // 加载目录列表
+    refreshDirectoryList();
+}
+
+function closeDirectoryManager() {
+    document.querySelector('.overlay').remove();
+    document.querySelector('.directory-manager').remove();
+}
+
+function createDirectory() {
+    const dirPath = document.getElementById('new_dir_path').value.trim();
+    if (!dirPath)[object Object]        alert('请输入目录路径);
+        return;
+    }
+    
+    const formData = new FormData();
+    formData.append('dir_path,dirPath);
+    
+    fetch('/admin/file_manager/file/create_directory/',[object Object]
+        method: 'POST',
+        body: formData,
+        headers: [object Object]            X-CSRFToken': getCookie('csrftoken')
+        }
+    })
+    .then(response => response.json())
+    .then(data => [object Object]  if (data.success) {
+            alert(data.message);
+            document.getElementById('new_dir_path').value = '';
+            refreshDirectoryList();
+        } else {
+            alert('创建目录失败: + data.error);
+        }
+    })
+    .catch(error =>[object Object]     console.error('创建目录失败:, error);
+        alert(创建目录失败，请重试');
+    });
+}
+
+function refreshDirectoryList() {
+    const listDiv = document.getElementById('directory_list');
+    listDiv.innerHTML = 加载中...';
+    
+    fetch('/admin/file_manager/file/get_directories/')
+        .then(response => response.json())
+        .then(data => [object Object]          if (data.directories && data.directories.length > 0)[object Object]             const html = data.directories.map(dir => 
+                    `<div style="padding: 5px; border-bottom:1px solid #eee;">${formatDirectoryName(dir)}</div>`
+                ).join('');
+                listDiv.innerHTML = html;
+            } else[object Object]              listDiv.innerHTML = <div style="color: #666div>';
+            }
+        })
+        .catch(error => {
+            console.error(获取目录列表失败:', error);
+            listDiv.innerHTML = <div style=color: red;">获取目录列表失败</div>;   });
+}
+
+function formatDirectoryName(dirPath)[object Object]
+    const parts = dirPath.split('/');
+    const indent = '　'.repeat(parts.length - 1);
+    return indent + parts[parts.length - 1];
+}
+
+function getCookie(name) {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== ') {     const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+            const cookie = cookies[i].trim();
+            if (cookie.substring(0, name.length + 1 === (name + '='))[object Object]            cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                break;
+            }
+        }
+    }
+    return cookieValue;
+}
+</script>
+{% endblock %} 

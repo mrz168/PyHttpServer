@@ -31,6 +31,7 @@ document.addEventListener('DOMContentLoaded', function() {
             <label>或直接输入目录路径:</label>
             <input type="text" id="new_dir_name" placeholder="输入目录路径（支持多级，如：文档/2024/图片）" style="margin-left: 10px; width: 300px;">
             <button type="button" id="add_new_dir" style="margin-left: 10px;">应用目录</button>
+            <button type="button" id="create_dir" style="margin-left: 10px; background-color: #28a745; color: white;">创建目录</button>
         `;
         dirInput.parentNode.appendChild(dirContainer);
         
@@ -56,10 +57,63 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
         
+        // 创建目录的事件处理
+        document.getElementById('create_dir').addEventListener('click', function() {
+            const newDirName = document.getElementById('new_dir_name').value.trim();
+            if (!newDirName) {
+                alert('请输入要创建的目录路径');
+                return;
+            }
+            
+            // 发送创建目录的 AJAX 请求
+            const formData = new FormData();
+            formData.append('dir_path', newDirName);
+            
+            fetch('/admin/file_manager/file/create_directory/', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': getCookie('csrftoken')
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    // 清空输入框
+                    document.getElementById('new_dir_name').value = '';
+                    // 刷新目录列表
+                    loadDirectories();
+                } else {
+                    alert('创建目录失败: ' + data.error);
+                }
+            })
+            .catch(error => {
+                console.error('创建目录失败:', error);
+                alert('创建目录失败，请重试');
+            });
+        });
+        
         // 刷新目录列表的事件处理
         document.getElementById('refresh_dirs').addEventListener('click', function() {
             loadDirectories();
         });
+    }
+    
+    // 获取 Cookie 值的函数
+    function getCookie(name) {
+        let cookieValue = null;
+        if (document.cookie && document.cookie !== '') {
+            const cookies = document.cookie.split(';');
+            for (let i = 0; i < cookies.length; i++) {
+                const cookie = cookies[i].trim();
+                if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                    cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                    break;
+                }
+            }
+        }
+        return cookieValue;
     }
     
     // 格式化目录名称显示（添加缩进）
