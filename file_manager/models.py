@@ -1,6 +1,15 @@
+import os
 from django.db import models
 import string
 import random
+from django.core.files.storage import FileSystemStorage
+from django.conf import settings
+from django.utils import timezone
+
+# 自定义存储类，将文件保存到 file_storage 目录
+class FileStorage(FileSystemStorage):
+    def __init__(self):
+        super().__init__(location=settings.FILE_ROOT, base_url=None)
 
 class ShortURL(models.Model):
     original_url = models.URLField(max_length=2000)
@@ -24,16 +33,40 @@ class ShortURL(models.Model):
         return request.build_absolute_uri(f'/s/{self.short_code}/')
 
 class File(models.Model):
-    """用于admin注册的文件模型"""
-    name = models.CharField(max_length=255)
-    path = models.CharField(max_length=1000)
-    size = models.BigIntegerField()
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    """文件模型，用于 admin 后台管理"""
+
+    def get_upload_path(instance, filename):
+        # 动态生成上传路径
+        if hasattr(instance, '_upload_dir') and instance._upload_dir:
+            return os.path.join(instance._upload_dir, filename)
+        return filename
+
+    file = models.FileField(
+        upload_to=get_upload_path,  # 使用动态路径
+        storage=FileStorage(),
+        verbose_name='文件',
+        blank=True,
+        null=True,
+    )
+    name = models.CharField(max_length=255, verbose_name='文件名')
+    upload_time = models.DateTimeField(auto_now_add=True, verbose_name='上传时间')
+    file_size = models.BigIntegerField(default=0, verbose_name='文件大小(字节)')
+    upload_dir = models.CharField(max_length=50, verbose_name='上传目录', blank=True, null=True, help_text='相对于file_storage的目录路径')
 
     class Meta:
-        verbose_name = '文件'
-        verbose_name_plural = '文件管理'
+        verbose_name = '文件上传'
+        verbose_name_plural = '文件上传'
+        ordering = ['-upload_time']
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        if self.file and not self.name:
+            self.name = os.path.basename(self.file.name)
+        if self.file:
+            self.file_size = self.file.size
+        # 设置上传目录
+        if self.upload_dir:
+            self._upload_dir = self.upload_dir
+        super().save(*args, **kwargs)

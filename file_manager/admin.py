@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.urls import path
 from django.shortcuts import render, redirect
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.conf import settings
 import os
 from django.contrib import messages
@@ -9,20 +9,86 @@ from django.utils.html import format_html
 from django.urls import reverse
 from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.csrf import csrf_exempt
-from .models import File
+from django import forms
+from .models import File, ShortURL
+
+class FileAdminForm(forms.ModelForm):
+    """自定义表单，添加目录选择功能"""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # 改为 CharField 支持任意目录路径输入
+        self.fields['upload_dir'] = forms.CharField(
+            max_length=50,
+            required=False,
+            label='上传目录',
+            help_text='选择文件上传到的目录，留空则上传到根目录。支持多级目录，如：文档/224'
+        )
+    
+    class Meta:
+        model = File
+        fields = '__all__'
+
+@admin.register(ShortURL)
+class ShortURLAdmin(admin.ModelAdmin):
+    list_display = ['original_url', 'short_code', 'created_at']
+    search_fields = ['original_url', 'short_code']
+    readonly_fields = ['short_code', 'created_at']
 
 @admin.register(File)
 class FileAdmin(admin.ModelAdmin):
-    """文件管理后台"""
+    form = FileAdminForm
+    list_display = ['name', 'upload_dir', 'file_size', 'upload_time']
+    search_fields = ['name']
+    readonly_fields = ['upload_time', 'file_size']
+    list_filter = ['upload_time', 'upload_dir']
+    
+    class Media:
+        js = ('js/file_admin.js',)
     
     def get_urls(self):
         urls = super().get_urls()
         custom_urls = [
+            path('get_directories/', self.admin_site.admin_view(self.get_directories_view), name='get_directories'),
             path('file_upload/', self.admin_site.admin_view(self.upload_view), name='file_upload'),
             path('file_delete/', self.admin_site.admin_view(self.delete_view), name='file_delete'),
             path('file_rename/', self.admin_site.admin_view(self.rename_view), name='file_rename'),
         ]
         return custom_urls + urls
+    
+    def get_directories_view(self, request):
+        """获取 file_storage 下的目录列表（支持多级目录）"""
+        if not request.user.is_staff:
+            return JsonResponse({'error': '权限不足'}, status=403)
+        
+        def get_directories_recursive(base_path, current_path=''):
+            """递归获取目录结构"""
+            dirs = []
+            full_path = os.path.join(base_path, current_path)
+            
+            if os.path.exists(full_path):
+                for item in os.listdir(full_path):
+                    item_path = os.path.join(full_path, item)
+                    if os.path.isdir(item_path):
+                        # 构建相对路径
+                        relative_path = os.path.join(current_path, item) if current_path else item
+                        dirs.append(relative_path)
+                        # 递归获取子目录
+                        sub_dirs = get_directories_recursive(base_path, relative_path)
+                        dirs.extend(sub_dirs)
+            return dirs
+        
+        dirs = get_directories_recursive(settings.FILE_ROOT)
+        return JsonResponse({'directories': sorted(dirs)})
+    
+    def save_model(self, request, obj, form, change):
+        # 自动设置文件名
+        if obj.file and not obj.name:
+            obj.name = os.path.basename(obj.file.name)
+        # 确保目录存在（支持多级目录）
+        if obj.upload_dir:
+            dir_path = os.path.join(settings.FILE_ROOT, obj.upload_dir)
+            os.makedirs(dir_path, exist_ok=True)
+        super().save_model(request, obj, form, change)
 
     @staff_member_required
     def upload_view(self, request):
