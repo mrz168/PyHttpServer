@@ -2,6 +2,7 @@ import os
 import datetime
 from pathlib import Path
 from django.core.cache import cache
+from .models import FileIndex
 
 # 基础缓存时间设置为5分钟
 BASE_CACHE_TIMEOUT = 300
@@ -156,30 +157,9 @@ def fuzzy_match(pattern, string):
 def list_files(path, search_query=None, recursive=True, limit=1000, offset=0, sort='name', order='asc'):
     """
     列出目录内容(支持分页搜索)
-    
-    Args:
-        path: 要列出的目录路径
-        search_query: 搜索关键词
-        recursive: 是否递归搜索子目录(默认True)
-        limit: 返回结果最大数量(默认1000)
-        offset: 结果偏移量(用于分页)
-        sort: 排序字段，支持'name'或'mtime'(默认'name')
-        order: 排序方向，支持'asc'或'desc'(默认'asc')
-        
-    Returns:
-        dict: {
-            'results': 匹配的文件列表,
-            'total': 总匹配数,
-            'has_more': 是否还有更多结果
-        }
     """
-    # 更新路径访问计数
     path_access_count[path] = path_access_count.get(path, 0) + 1
-    
-    # 生成缓存键
     cache_key = f"file_list:{path}:{search_query}:{recursive}:{sort}:{order}"
-    
-    # 尝试从缓存获取完整结果
     cached_result = cache.get(cache_key)
     if cached_result is not None:
         return {
@@ -187,69 +167,39 @@ def list_files(path, search_query=None, recursive=True, limit=1000, offset=0, so
             'total': len(cached_result),
             'has_more': (offset + limit) < len(cached_result)
         }
-        
-    path_obj = Path(path)
-    items = []
-    total_count = 0
-    
-    # 收集文件列表(带分页和进度反馈)
-    if recursive and search_query:
-        # 使用生成器逐步处理文件
-        def search_generator():
-            nonlocal total_count
-            batch = []
-            batch_size = 100  # 每批处理100个文件
-            
-            for p in path_obj.rglob('*'):
-                if not p.exists():
-                    continue
-                    
-                file_info = get_file_info(p)
-                if fuzzy_match(search_query, file_info['name']):
-                    batch.append(file_info)
-                    total_count += 1
-                    
-                    # 分批返回结果
-                    if len(batch) >= batch_size:
-                        yield batch
-                        batch = []
-            
-            if batch:
-                yield batch
-                
-        # 逐步处理搜索结果
-        result_batches = []
-        for batch in search_generator():
-            result_batches.extend(batch)
-            
-            # 如果已经收集到足够的结果，提前返回
-            if len(result_batches) >= offset + limit:
-                break
-                
-        items = result_batches
-    else:
-        # 非递归或没有搜索时收集所有文件和目录
-        items = [get_file_info(p) for p in path_obj.iterdir() if p.exists()]
+
+    # 如果有搜索关键词，直接用FileIndex表查询
+    if search_query:
+        qs = FileIndex.objects.all()
         if search_query:
-            items = [i for i in items if fuzzy_match(search_query, i['name'])]
-        total_count = len(items)
-    
-    # 排序逻辑
+            qs = qs.filter(name__icontains=search_query)
+        # 递归参数可扩展为路径过滤，这里暂不处理
+        if sort == 'mtime':
+            order_by = '-mtime' if order == 'desc' else 'mtime'
+        else:
+            order_by = '-name' if order == 'desc' else 'name'
+        qs = qs.order_by(order_by)
+        total = qs.count()
+        results = list(qs[offset:offset+limit].values())
+        cache.set(cache_key, results, get_cache_timeout(path))
+        return {
+            'results': results,
+            'total': total,
+            'has_more': (offset + limit) < total
+        }
+
+    # 否则仍遍历磁盘
+    from pathlib import Path
+    path_obj = Path(path)
+    items = [get_file_info(p) for p in path_obj.iterdir() if p.exists()]
+    total_count = len(items)
     if sort == 'mtime':
         sort_key = lambda x: x['mtime']
     else:
         sort_key = lambda x: x['name']
-    
-    # 排序方向
     reverse = (order == 'desc')
-    
-    # 排序：目录优先，然后按指定字段排序
     sorted_items = sorted(items, key=lambda x: (not x['is_dir'], sort_key(x)), reverse=reverse)
-    
-    # 缓存完整结果(5分钟)
     cache.set(cache_key, sorted_items, get_cache_timeout(path))
-    
-    # 返回分页结果
     return {
         'results': sorted_items[offset:offset+limit],
         'total': total_count,

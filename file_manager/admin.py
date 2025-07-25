@@ -12,6 +12,8 @@ from django.views.decorators.csrf import csrf_exempt
 from django import forms
 from .models import File, ShortURL, FileIndex
 import datetime
+from file_manager.utils import rebuild_file_index
+from django.core.cache import cache
 
 class FileAdminForm(forms.ModelForm):
     """自定义表单，添加目录选择功能"""
@@ -54,6 +56,7 @@ class FileAdmin(admin.ModelAdmin):
             path('file_upload/', self.admin_site.admin_view(self.upload_view), name='file_upload'),
             path('file_delete/', self.admin_site.admin_view(self.delete_view), name='file_delete'),
             path('file_rename/', self.admin_site.admin_view(self.rename_view), name='file_rename'),
+            path('rebuild_index/', self.admin_site.admin_view(self.rebuild_index_view), name='rebuild_index'),
         ]
         return custom_urls + urls
     
@@ -114,7 +117,7 @@ class FileAdmin(admin.ModelAdmin):
         if request.method == 'POST':
             files = request.FILES.getlist('files')
             path = request.POST.get('path', settings.FILE_ROOT)
-            
+            upload_success = False
             for file in files:
                 try:
                     file_path = os.path.join(path, file.name)
@@ -134,9 +137,15 @@ class FileAdmin(admin.ModelAdmin):
                         }
                     )
                     messages.success(request, f'文件 {file.name} 上传成功')
+                    upload_success = True
                 except Exception as e:
                     messages.error(request, f'文件 {file.name} 上传失败: {str(e)}')
-            
+            # 上传成功后清理文件列表相关缓存
+            if upload_success:
+                cache_key_prefix = "file_list:"
+                for key in list(cache._cache.keys()):
+                    if key.startswith(cache_key_prefix):
+                        cache.delete(key)
             return redirect(reverse('admin:file_upload'))
         
         return render(request, 'admin/file_upload.html', {
@@ -208,6 +217,16 @@ class FileAdmin(admin.ModelAdmin):
             'opts': self.model._meta,
             'has_change_permission': self.has_change_permission(request)
         })
+
+    def rebuild_index_view(self, request):
+        """重建文件索引表视图"""
+        from django.contrib import messages
+        try:
+            count = rebuild_file_index()
+            messages.success(request, f'索引重建成功！共索引 {count} 个文件/目录。')
+        except Exception as e:
+            messages.error(request, f'索引重建失败：{str(e)}')
+        return redirect(reverse('admin:file_manager_file_changelist'))
 
     def changelist_view(self, request, extra_context=None):
         """重写列表视图添加自定义按钮"""
