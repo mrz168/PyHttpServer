@@ -4,7 +4,7 @@
 <div class="container mt-4">
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">视频预览: {{ file_name }}</h5>
+            <h5 class="mb-0">视频预览: {{ file_name }} - 提示：在线播放需要视频编码为H.264/AVC格式</h5>
             <a href="{% url 'download' file_path=file_path %}" class="btn btn-sm btn-primary">下载</a>
         </div>
         <div class="card-body">
