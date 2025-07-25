@@ -492,57 +492,80 @@ def serve_file(request, file_path):
 
 def download_file(request, file_path):
     """
-    文件下载视图
-    
-    Args:
-        request: HttpRequest对象
-        file_path: 要下载的文件路径(相对FILE_ROOT)
-            
-    Returns:
-        FileResponse: 文件下载响应
-        HttpResponse: 错误响应
-        
-    Raises:
-        404: 如果文件不存在
+    文件下载/在线播放视图，支持HTTP Range分块请求，提升大文件在线播放体验。
+    支持多用户同时播放同一视频。
     """
+    import logging
+    from urllib.parse import unquote, quote
+    import os
+    import mimetypes
+    from django.http import StreamingHttpResponse, FileResponse, HttpResponse
+    logger = logging.getLogger(__name__)
     try:
-        import logging
-        from urllib.parse import unquote, quote
-        
-        logger = logging.getLogger(__name__)
         logger.info(f"开始处理下载请求，原始路径: {file_path}")
-        
-        # 解码路径
         decoded_path = unquote(file_path)
         logger.info(f"解码后路径: {decoded_path}")
-        
-        # 移除可能的FILE_ROOT前缀和多余斜杠
         decoded_path = decoded_path.replace('\\', '/').strip('/')
         file_root = settings.FILE_ROOT.replace('\\', '/').rstrip('/')
         if decoded_path.startswith(file_root):
             decoded_path = decoded_path[len(file_root):].lstrip('/')
-        
-        # 拼接路径并规范化
         full_path = os.path.normpath(os.path.join(settings.FILE_ROOT, decoded_path))
         logger.info(f"完整文件路径: {full_path}")
-        
-        # 安全校验
         if not full_path.startswith(os.path.normpath(settings.FILE_ROOT)):
             logger.warning(f"路径越界: {full_path}")
             return HttpResponse("无效的文件路径", status=400)
-            
         if not os.path.exists(full_path) or os.path.isdir(full_path):
             logger.warning(f"文件不存在: {full_path}")
             return HttpResponse("文件不存在", status=404)
-        
-        # 处理中文文件名
+        file_size = os.path.getsize(full_path)
         filename = os.path.basename(full_path)
         quoted_filename = quote(filename.encode('utf-8'))
-        
+        # 自动识别Content-Type
+        content_type, _ = mimetypes.guess_type(full_path)
+        if not content_type:
+            content_type = 'application/octet-stream'
+        range_header = request.META.get('HTTP_RANGE', '').strip()
+        if range_header:
+            import re
+            range_match = re.match(r'bytes=(\d+)-(\d*)', range_header)
+            if range_match:
+                start_str = range_match.group(1)
+                end_str = range_match.group(2)
+                start = int(start_str) if start_str else 0
+                end = int(end_str) if end_str else file_size - 1
+                if end >= file_size:
+                    end = file_size - 1
+                length = end - start + 1
+                def file_iterator(fp, offset, length, chunk_size=8192):
+                    fp.seek(offset)
+                    remaining = length
+                    while remaining > 0:
+                        chunk = fp.read(min(chunk_size, remaining))
+                        if not chunk:
+                            break
+                        yield chunk
+                        remaining -= len(chunk)
+                response = StreamingHttpResponse(
+                    file_iterator(open(full_path, 'rb'), start, length),
+                    status=206
+                )
+                response['Content-Type'] = content_type
+                response['Content-Length'] = str(length)
+                response['Content-Range'] = f'bytes {start}-{end}/{file_size}'
+                response['Accept-Ranges'] = 'bytes'
+                ext = os.path.splitext(full_path)[1].lower()
+                if ext in ('.mp4', '.webm', '.ogg', '.mp3', '.wav'):
+                    response['Content-Disposition'] = f'inline; filename*=UTF-8\'\'{quoted_filename}'
+                else:
+                    response['Content-Disposition'] = f'attachment; filename*=UTF-8\'\'{quoted_filename}'
+                return response
+        # 非Range请求，普通下载
         response = FileResponse(open(full_path, 'rb'))
         response['Content-Disposition'] = f'attachment; filename*=UTF-8\'\'{quoted_filename}'
+        response['Content-Length'] = str(file_size)
+        response['Accept-Ranges'] = 'bytes'
+        response['Content-Type'] = content_type
         return response
-        
     except FileNotFoundError:
         logger.error(f"文件不存在: {full_path}")
         return HttpResponse("文件不存在", status=404)

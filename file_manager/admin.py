@@ -10,7 +10,8 @@ from django.urls import reverse
 from django.contrib.admin.views.decorators import staff_member_required
 from django.views.decorators.csrf import csrf_exempt
 from django import forms
-from .models import File, ShortURL
+from .models import File, ShortURL, FileIndex
+import datetime
 
 class FileAdminForm(forms.ModelForm):
     """自定义表单，添加目录选择功能"""
@@ -120,6 +121,18 @@ class FileAdmin(admin.ModelAdmin):
                     with open(file_path, 'wb+') as destination:
                         for chunk in file.chunks():
                             destination.write(chunk)
+                    # --- 新增：写入FileIndex ---
+                    rel_path = os.path.relpath(file_path, settings.FILE_ROOT).replace('\\', '/')
+                    stat = os.stat(file_path)
+                    FileIndex.objects.update_or_create(
+                        path=rel_path,
+                        defaults={
+                            'name': file.name,
+                            'size': stat.st_size,
+                            'mtime': datetime.datetime.fromtimestamp(stat.st_mtime),
+                            'is_dir': False
+                        }
+                    )
                     messages.success(request, f'文件 {file.name} 上传成功')
                 except Exception as e:
                     messages.error(request, f'文件 {file.name} 上传失败: {str(e)}')
@@ -140,10 +153,13 @@ class FileAdmin(admin.ModelAdmin):
             for file_path in file_paths:
                 try:
                     if os.path.exists(file_path):
+                        rel_path = os.path.relpath(file_path, settings.FILE_ROOT).replace('\\', '/')
                         if os.path.isdir(file_path):
                             os.rmdir(file_path)
+                            FileIndex.objects.filter(path=rel_path).delete()
                         else:
                             os.remove(file_path)
+                            FileIndex.objects.filter(path=rel_path).delete()
                         messages.success(request, f'成功删除: {file_path}')
                     else:
                         messages.error(request, f'文件不存在: {file_path}')
@@ -177,6 +193,10 @@ class FileAdmin(admin.ModelAdmin):
                     messages.error(request, '目标文件名已存在')
                 else:
                     os.rename(old_path, new_path)
+                    # --- 新增：更新FileIndex ---
+                    rel_old = os.path.relpath(old_path, settings.FILE_ROOT).replace('\\', '/')
+                    rel_new = os.path.relpath(new_path, settings.FILE_ROOT).replace('\\', '/')
+                    FileIndex.objects.filter(path=rel_old).update(path=rel_new, name=new_name, mtime=datetime.datetime.now())
                     messages.success(request, f'重命名成功: {os.path.basename(old_path)} → {new_name}')
             except Exception as e:
                 messages.error(request, f'重命名失败: {str(e)}')

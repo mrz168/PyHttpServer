@@ -70,3 +70,23 @@ class File(models.Model):
         if self.upload_dir:
             self._upload_dir = self.upload_dir
         super().save(*args, **kwargs)
+
+class FileIndex(models.Model):
+    """文件索引表，用于加速搜索"""
+    path = models.CharField(max_length=512, unique=True, verbose_name='相对路径')
+    name = models.CharField(max_length=255, verbose_name='文件名')
+    size = models.BigIntegerField(verbose_name='文件大小(字节)')
+    mtime = models.DateTimeField(verbose_name='最后修改时间')
+    is_dir = models.BooleanField(default=False, verbose_name='是否目录')
+
+    class Meta:
+        verbose_name = '文件索引'
+        verbose_name_plural = '文件索引'
+        indexes = [
+            models.Index(fields=['name']),
+            models.Index(fields=['path']),
+        ]
+        ordering = ['-mtime']
+
+    def __str__(self):
+        return self.path

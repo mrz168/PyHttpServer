@@ -8,6 +8,8 @@ https://docs.djangoproject.com/en/5.2/topics/settings/
 
 For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
+
+## 生产环境将该文件内容复制到setting.py中覆盖原setting.py文件内容
 """
 
 from pathlib import Path
@@ -159,3 +161,8 @@ CACHES = {
 
 # File list cache timeout (seconds)
 FILE_LIST_CACHE_TIMEOUT = 60 * 5  # 5分钟
+
+
+# 允许最大上传 1GB
+DATA_UPLOAD_MAX_MEMORY_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 1073741824  # 1 * 1024 * 1024 * 1024
